@@ -46,7 +46,7 @@ func newRig(t *testing.T) *rig {
 // link подключает устройство к чату и возвращает ключ (хеш).
 func (r *rig) link(t *testing.T, chat int64) string {
 	t.Helper()
-	token, code, err := r.e.NewLink("ru", "")
+	token, code, err := r.e.NewLink("ru", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestLinkErrors(t *testing.T) {
 	if reply := r.e.Start(5, "", "en"); !strings.Contains(reply, "Connect it from the terminal") {
 		t.Errorf("Start без кода: %q", reply)
 	}
-	_, code, _ := r.e.NewLink("en", "")
+	_, code, _ := r.e.NewLink("en", "", false)
 	r.now = r.now.Add(31 * time.Minute)
 	if reply := r.e.Start(5, code, "en"); !strings.Contains(reply, "expired") {
 		t.Errorf("устаревший код: %q", reply)

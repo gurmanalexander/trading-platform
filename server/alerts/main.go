@@ -34,6 +34,11 @@ func main() {
 		_, _ = io.Copy(os.Stdout, res.Body)
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "genkey" {
+		// главный ключ для JOURNAL_KEY: docker compose run --rm alerts genkey
+		fmt.Println(GenMasterKey())
+		return
+	}
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
@@ -83,6 +88,29 @@ func run() error {
 		go pusher.Run(ctx, 4)
 	}
 
+	var journal *Journal
+	if cfg.Journal.On {
+		jstore, err := NewJStore(cfg.DataDir)
+		if err != nil {
+			return fmt.Errorf("папка данных журнала: %w", err)
+		}
+		owners, err := jstore.LoadAll()
+		if err != nil {
+			return fmt.Errorf("чтение данных журнала: %w", err)
+		}
+		hc := &http.Client{Timeout: 15 * time.Second}
+		journal = NewJournal(cfg.Journal, jstore, owners, bot, newClients(cfg.Journal.Hosts, hc, time.Now, true))
+		if journal.pay != nil {
+			pctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+			err := journal.pay.Check(pctx)
+			cancel()
+			if err != nil {
+				return fmt.Errorf("CRYPTOPAY_TOKEN: %w", err)
+			}
+		}
+		go journal.Run(ctx)
+	}
+
 	go engine.Run(ctx)
 	for _, f := range feeds {
 		go f.Run(ctx)
@@ -91,6 +119,21 @@ func run() error {
 	go bot.Poll(ctx, func(u Update) string {
 		cmd, arg := Command(u.Text)
 		var reply string
+		switch {
+		case cmd != "/journal" && cmd != "/pay":
+		case journal == nil:
+			return tr(u.Lang, "j_off")
+		case cmd == "/journal":
+			return journal.BotStatus(u.Chat, u.Lang)
+		default:
+			// счёт выставляется запросом к Crypto Pay — не задерживаем из-за него остальные сообщения
+			go func() {
+				var l string
+				engine.Do(func() { l = engine.chatLang(u.Chat, u.Lang) })
+				bot.Send(u.Chat, journal.BotPay(ctx, u.Chat, l))
+			}()
+			return ""
+		}
 		engine.Do(func() {
 			switch cmd {
 			case "/start":
@@ -102,13 +145,18 @@ func run() error {
 			default:
 				reply = engine.Start(u.Chat, "", u.Lang)
 			}
+			if journal != nil && (cmd != "/start" || arg == "") && cmd != "/stop" && cmd != "/list" {
+				reply += "\n" + tr(engine.chatLang(u.Chat, u.Lang), "help_journal")
+			}
 		})
 		return reply
 	})
 
+	api := NewAPI(cfg, engine, bot.Username, v)
+	api.Journal = journal
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           NewAPI(cfg, engine, bot.Username, v).Handler(),
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       20 * time.Second,
 		WriteTimeout:      20 * time.Second,
@@ -123,7 +171,7 @@ func run() error {
 	}()
 	var n int
 	engine.Do(func() { n = len(engine.users) })
-	logf("запущен: @%s, %s, устройств %d, пуши: %v", bot.Username, cfg.Listen, n, v != nil)
+	logf("запущен: @%s, %s, устройств %d, пуши: %v, сбор сделок для журнала: %v", bot.Username, cfg.Listen, n, v != nil, journal != nil)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

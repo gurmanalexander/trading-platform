@@ -72,6 +72,8 @@ type pending struct {
 	key  string
 	lang string
 	exp  int64
+	// journal — подключение начато из журнала сделок: ответ бота другой
+	journal bool
 }
 
 func NewEngine(cfg Config, store *Store, users map[string]*User, n Notifier, s Subscriber, v Validator) *Engine {
@@ -295,7 +297,7 @@ func (e *Engine) NewDevice(l string) (string, error) {
 
 // NewLink — код для ссылки t.me/<бот>?start=<код>. С ключом устройства (key) код привязывает к Telegram
 // это устройство; без него создаётся новый ключ (token), который заработает после Start в боте.
-func (e *Engine) NewLink(l, key string) (token, code string, err error) {
+func (e *Engine) NewLink(l, key string, journal bool) (token, code string, err error) {
 	if len(e.pending) >= maxPending {
 		e.cleanup()
 		if len(e.pending) >= maxPending {
@@ -313,7 +315,7 @@ func (e *Engine) NewLink(l, key string) (token, code string, err error) {
 		key = HashToken(token)
 	}
 	code = newSecret(18)
-	e.pending[code] = &pending{key: key, lang: lang(l), exp: e.ms() + linkTTL.Milliseconds()}
+	e.pending[code] = &pending{key: key, lang: lang(l), exp: e.ms() + linkTTL.Milliseconds(), journal: journal}
 	return token, code, nil
 }
 
@@ -330,16 +332,20 @@ func (e *Engine) Start(chat int64, code, tgLang string) string {
 	if p == nil || p.exp < e.ms() {
 		return tr(tgLang, "link_bad")
 	}
+	text := "linked"
+	if p.journal {
+		text = "linked_journal"
+	}
 	if u := e.users[p.key]; u != nil {
 		e.attachChat(u, chat)
-		return tr(u.Lang, "linked")
+		return tr(u.Lang, text)
 	}
 	if len(e.users) >= e.cfg.MaxUsers {
 		return tr(p.lang, "full")
 	}
 	u := e.newUser(p.key, p.lang, 0)
 	e.attachChat(u, chat)
-	return tr(u.Lang, "linked")
+	return tr(u.Lang, text)
 }
 
 func (e *Engine) chatLang(chat int64, def string) string {
