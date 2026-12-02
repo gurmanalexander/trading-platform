@@ -831,7 +831,7 @@ func TestJournalAPI(t *testing.T) {
 	api.Journal = r.j
 	srv := httptest.NewServer(api.Handler())
 	defer srv.Close()
-	go er.e.Run(t.Context())
+	runEngine(t, er.e)
 
 	call := func(method, path, token string, body any) (int, map[string]any) {
 		t.Helper()

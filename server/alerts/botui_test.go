@@ -22,7 +22,7 @@ func newUIRig(t *testing.T, j *Journal) *uiRig {
 	r.e.cfg.Donate, r.e.cfg.SiteURL = true, "https://app.example/tvx/"
 	ui := NewBotUI(context.Background(), r.e.cfg, r.e, j, bot)
 	r.e.Thanks = func(l string) Msg { return ui.DonateMsg(l, true) }
-	go r.e.Run(t.Context())
+	runEngine(t, r.e)
 	return &uiRig{rig: r, ui: ui, bot: bot}
 }
 
@@ -43,6 +43,15 @@ func (r *uiRig) say(chat int64, text, tgLang string) Msg {
 	}
 	r.t().Fatalf("бот не ответил на %q", text)
 	return Msg{}
+}
+
+// runEngine запускает движок и останавливает его до удаления временной папки теста: иначе последняя
+// запись движка на диск гонится с её удалением.
+func runEngine(t *testing.T, e *Engine) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { e.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
 }
 
 var uiT *testing.T
