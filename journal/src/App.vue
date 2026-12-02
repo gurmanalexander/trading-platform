@@ -130,7 +130,7 @@ const loaded = computed(() => state.ready && boards.loaded)
         :labels="{ charts: t('Графики'), journal: t('Журнал') }"
         :hint="t('Открыть терминал tvx')"
         :label="t('Части tvx')"
-        :compact-below="1200"
+        :compact-below="1280"
       />
       <nav class="tabs" :aria-label="t('Разделы')">
         <button v-for="x in TABS" :key="x.id" class="tab" :class="{ on: ui.tab === x.id }" @click="ui.tab = x.id">
