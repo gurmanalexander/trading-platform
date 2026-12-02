@@ -308,13 +308,21 @@ func (p *fakePay) set(id int64, status string) {
 
 // jBot — сообщения в Telegram; сборщик пишет их из нескольких горутин.
 type jBot struct {
-	mu  sync.Mutex
-	out []string
+	mu   sync.Mutex
+	out  []string
+	rich []Msg
 }
 
 func (b *jBot) Send(chat int64, text string) {
 	b.mu.Lock()
 	b.out = append(b.out, text)
+	b.mu.Unlock()
+}
+
+func (b *jBot) SendRich(chat int64, m Msg) {
+	b.mu.Lock()
+	b.out = append(b.out, m.Text)
+	b.rich = append(b.rich, m)
 	b.mu.Unlock()
 }
 

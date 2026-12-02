@@ -53,12 +53,15 @@ const readBody = (req) =>
 // ---------- учебный Telegram ----------
 const updates = []
 const sent = []
+const commands = []
 let updateId = 1
 const tg = createServer(async (req, res) => {
   const method = req.url.split('/').pop()
   const p = await readBody(req)
   const ok = (result) => res.end(JSON.stringify({ ok: true, result }))
   if (method === 'getMe') return ok({ username: 'tvx_test_bot' })
+  if (method === 'setMyCommands') return ok((commands.push(p), true))
+  if (method === 'answerCallbackQuery') return ok(true)
   if (method === 'sendMessage') {
     sent.push(p)
     return ok({})
@@ -71,6 +74,9 @@ const tg = createServer(async (req, res) => {
   res.end(JSON.stringify({ ok: false, error_code: 404, description: 'Not Found' }))
 })
 const say = (text) => updates.push({ update_id: updateId++, message: { text, chat: { id: 777, type: 'private' }, from: { language_code: 'ru' } } })
+// нажатие кнопки под сообщением бота
+const press = (data) => updates.push({ update_id: updateId++, callback_query: { id: 'cb' + updateId, data, from: { language_code: 'ru' }, message: { chat: { id: 777, type: 'private' } } } })
+const buttonsOf = (m) => (m.reply_markup?.inline_keyboard ?? []).flat()
 
 // ---------- учебный Crypto Pay ----------
 const invoices = new Map()
@@ -239,9 +245,17 @@ try {
   say('/journal')
   await until(async () => sent.some((m) => m.text.includes('оплачен до') && m.text.includes('2 из 5')), '/journal')
   check(true, '/journal показывает подписку и счета')
-  say('/pay')
-  await until(async () => sent.some((m) => m.text.includes('https://t.me/CryptoBot?start=IV2')), '/pay')
-  check(true, '/pay присылает счёт на продление')
+  const status = sent.findLast((m) => m.text.includes('оплачен до'))
+  check(buttonsOf(status).some((b) => b.callback_data === '/pay' && b.text.includes('Продлить')), 'под сообщением — кнопка «Продлить»')
+  press('/pay') // пользователь нажал кнопку
+  await until(async () => sent.some((m) => buttonsOf(m).some((b) => b.url === 'https://t.me/CryptoBot?start=IV2')), 'счёт по кнопке')
+  check(true, 'кнопка «Продлить» присылает счёт с кнопкой оплаты')
+  check(commands.length === 2 && commands[1].language_code === 'ru' && commands[0].commands.some((c) => c.command === 'journal'), 'меню команд бота задано на двух языках')
+  press('/lang en')
+  await until(async () => sent.some((m) => m.text.includes('Message language: English')), 'смена языка')
+  press('/journal')
+  await until(async () => sent.some((m) => m.text.includes('paid until')), '/journal по-английски')
+  check(true, 'язык бота переключается кнопкой')
 
   // ---------- удаление счёта ----------
   const row = rows.filter({ hasText: 'Binance основной' })

@@ -99,6 +99,9 @@ func run() error {
 			return fmt.Errorf("чтение данных журнала: %w", err)
 		}
 		hc := &http.Client{Timeout: 15 * time.Second}
+		if cfg.SiteURL != "" {
+			cfg.Journal.JournalURL = strings.TrimRight(cfg.SiteURL, "/") + "/journal/#accounts"
+		}
 		journal = NewJournal(cfg.Journal, jstore, owners, bot, newClients(cfg.Journal.Hosts, hc, time.Now, true))
 		if journal.pay != nil {
 			pctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -116,41 +119,15 @@ func run() error {
 		go f.Run(ctx)
 	}
 	go bot.SendLoop(ctx)
-	go bot.Poll(ctx, func(u Update) string {
-		cmd, arg := Command(u.Text)
-		var reply string
-		switch {
-		case cmd != "/journal" && cmd != "/pay":
-		case journal == nil:
-			return tr(u.Lang, "j_off")
-		case cmd == "/journal":
-			return journal.BotStatus(u.Chat, u.Lang)
-		default:
-			// счёт выставляется запросом к Crypto Pay — не задерживаем из-за него остальные сообщения
-			go func() {
-				var l string
-				engine.Do(func() { l = engine.chatLang(u.Chat, u.Lang) })
-				bot.Send(u.Chat, journal.BotPay(ctx, u.Chat, l))
-			}()
-			return ""
+	ui := NewBotUI(ctx, cfg, engine, journal, bot)
+	if cfg.Donate {
+		engine.Thanks = func(l string) Msg { return ui.DonateMsg(l, true) }
+		if journal != nil {
+			engine.Paying = journal.Paying
 		}
-		engine.Do(func() {
-			switch cmd {
-			case "/start":
-				reply = engine.Start(u.Chat, arg, u.Lang)
-			case "/stop":
-				reply = engine.Stop(u.Chat, u.Lang)
-			case "/list":
-				reply = engine.List(u.Chat, u.Lang)
-			default:
-				reply = engine.Start(u.Chat, "", u.Lang)
-			}
-			if journal != nil && (cmd != "/start" || arg == "") && cmd != "/stop" && cmd != "/list" {
-				reply += "\n" + tr(engine.chatLang(u.Chat, u.Lang), "help_journal")
-			}
-		})
-		return reply
-	})
+	}
+	go bot.SetCommands(ctx, journal != nil)
+	go bot.Poll(ctx, ui.Handle)
 
 	api := NewAPI(cfg, engine, bot.Username, v)
 	api.Journal = journal

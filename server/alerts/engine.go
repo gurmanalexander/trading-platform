@@ -15,7 +15,11 @@ import (
 )
 
 // Notifier отправляет сообщение в чат Telegram (через очередь с ограничением скорости).
-type Notifier interface{ Send(chat int64, text string) }
+type Notifier interface {
+	Send(chat int64, text string)
+	// SendRich — сообщение с кнопками
+	SendRich(chat int64, m Msg)
+}
 
 // Subscriber получает полный список монет, по которым нужны цены, для каждого рынка.
 type Subscriber interface {
@@ -40,6 +44,7 @@ const (
 	devicesInChat = 10
 	userIdle      = 180 * 24 * time.Hour // устройство без оповещений, не заходившее полгода, забываем
 	bareIdle      = 24 * time.Hour       // устройство без каналов (не включили пуши) удаляем через сутки
+	thanksEvery   = 30 * 24 * time.Hour  // раз в месяц — «спасибо» бесплатным пользователям
 )
 
 // Engine владеет всем состоянием и работает в одной горутине: без блокировок и гонок.
@@ -53,6 +58,10 @@ type Engine struct {
 	subs   Subscriber
 	valid  Validator
 	now    func() time.Time
+	// Thanks — ежемесячное «спасибо» с предложением поддержать проект (nil — не писать);
+	// Paying — чат платит за подписку: таким не напоминаем
+	Thanks func(lang string) Msg
+	Paying func(chat int64) bool
 
 	users   map[string]*User
 	byChat  map[int64]map[string]*User
@@ -176,6 +185,7 @@ func (e *Engine) cleanup() {
 			delete(e.pending, code)
 		}
 	}
+	e.thank()
 	for _, u := range e.users {
 		e.pruneFired(u)
 		bare := u.Chat == 0 && u.Push == nil
@@ -322,9 +332,6 @@ func (e *Engine) NewLink(l, key string, journal bool) (token, code string, err e
 // Start — пользователь нажал Start в боте (с кодом из ссылки или без него). Возвращает ответ бота.
 func (e *Engine) Start(chat int64, code, tgLang string) string {
 	if code == "" {
-		if len(e.byChat[chat]) > 0 {
-			return tr(e.chatLang(chat, tgLang), "help")
-		}
 		return tr(tgLang, "hello")
 	}
 	p := e.pending[code]
@@ -346,6 +353,50 @@ func (e *Engine) Start(chat int64, code, tgLang string) string {
 	u := e.newUser(p.key, p.lang, 0)
 	e.attachChat(u, chat)
 	return tr(u.Lang, text)
+}
+
+// thank — раз в месяц благодарит тех, кто пользуется уведомлениями бесплатно, и предлагает поддержать
+// проект. Только живым чатам (терминал заходил за последний месяц), не раньше чем через месяц после
+// подключения, и не тем, кто платит за подписку или попросил не напоминать.
+func (e *Engine) thank() {
+	if e.Thanks == nil {
+		return
+	}
+	now, every := e.ms(), thanksEvery.Milliseconds()
+	for chat, devices := range e.byChat {
+		var last, seen int64
+		first, off, l := now, false, ""
+		for _, u := range devices {
+			last, seen, first = max(last, u.Thanked), max(seen, u.Seen), min(first, u.Created)
+			off = off || u.NoThanks
+			l = u.Lang
+		}
+		if off || now-max(last, first) < every || now-seen > every || (e.Paying != nil && e.Paying(chat)) {
+			continue
+		}
+		for _, u := range devices {
+			u.Thanked = now
+			e.dirty[u.Key] = true
+		}
+		e.notify.SendRich(chat, e.Thanks(l))
+	}
+}
+
+// NoThanks — чат попросил больше не напоминать о поддержке проекта.
+func (e *Engine) NoThanks(chat int64) {
+	for _, u := range e.byChat[chat] {
+		u.NoThanks = true
+		e.dirty[u.Key] = true
+	}
+}
+
+// SetLang меняет язык сообщений чата (выбран в боте). false — у чата нет устройств.
+func (e *Engine) SetLang(chat int64, l string) bool {
+	for _, u := range e.byChat[chat] {
+		u.Lang = lang(l)
+		e.dirty[u.Key] = true
+	}
+	return len(e.byChat[chat]) > 0
 }
 
 func (e *Engine) chatLang(chat int64, def string) string {

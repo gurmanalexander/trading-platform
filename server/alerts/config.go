@@ -25,6 +25,10 @@ type Config struct {
 	Push         bool
 	VapidKey     string
 	VapidSubject string
+	// SiteURL — адрес терминала: бот даёт на него кнопки (журнал — рядом, в подпапке journal)
+	SiteURL string
+	// Donate — бот предлагает поддержать проект (/donate и ежемесячное «спасибо» бесплатным пользователям)
+	Donate bool
 	// Journal — сборщик сделок для журнала (journal.go); выключен, пока не задан JOURNAL=on
 	Journal JConfig
 }
@@ -75,6 +79,8 @@ func loadConfig() (Config, error) {
 		MaxAlerts:     envInt("MAX_ALERTS", 300),
 		MaxUsers:      envInt("MAX_USERS", 20000),
 		IPHeader:      env("IP_HEADER", ""),
+		SiteURL:       env("SITE_URL", ""),
+		Donate:        env("DONATE", "on") != "off",
 	}
 	for _, o := range strings.Split(env("ALLOWED_ORIGINS", ""), ",") {
 		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
@@ -99,6 +105,9 @@ func loadConfig() (Config, error) {
 	}
 	if !strings.HasPrefix(c.VapidSubject, "https://") && !strings.HasPrefix(c.VapidSubject, "mailto:") {
 		return c, errors.New("VAPID_SUBJECT должен начинаться с https:// или mailto:")
+	}
+	if c.SiteURL != "" && !strings.HasPrefix(c.SiteURL, "https://") {
+		return c, errors.New("SITE_URL должен начинаться с https://")
 	}
 	if env("JOURNAL", "off") == "on" {
 		if c.Journal, err = loadJournalConfig(); err != nil {

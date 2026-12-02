@@ -41,8 +41,10 @@ type JConfig struct {
 	Keep      time.Duration
 	MaxOwners int
 	// IPs — адреса, с которых сервер ходит на биржи: пользователь привязывает к ним ключ
-	IPs   []string
-	Hosts ExchangeHosts
+	IPs []string
+	// JournalURL — адрес журнала для кнопок бота; пусто — кнопки «открыть журнал» нет
+	JournalURL string
+	Hosts      ExchangeHosts
 }
 
 // JInvoice — выставленный и ещё не оплаченный счёт.
@@ -384,7 +386,7 @@ func (j *Journal) syncAccount(ctx context.Context, chat int64, id string) {
 			st.NextAt = now + j.backoff(code, st.Fails).Milliseconds()
 			if code == "auth" && !st.AuthWarned {
 				st.AuthWarned = true
-				j.notify.Send(chat, tr(o.Lang, "j_key_bad", accountTitle(a)))
+				j.notify.SendRich(chat, j.msg(o.Lang, tr(o.Lang, "j_key_bad", accountTitle(a)), false))
 			}
 		}
 		if added > 0 {
@@ -473,17 +475,17 @@ func (j *Journal) housekeeping() {
 			case left > 0 && left < 3*day && o.Warned < 1 && len(o.Accounts) > 0:
 				o.Warned = 1
 				j.dirty[chat] = true
-				j.notify.Send(chat, tr(o.Lang, "j_soon", fmtDay(o.PaidUntil)))
+				j.notify.SendRich(chat, j.msg(o.Lang, tr(o.Lang, "j_soon", fmtDay(o.PaidUntil)), true))
 			case left <= 0 && o.Warned < 2:
 				o.Warned = 2
 				j.dirty[chat] = true
 				if len(o.Accounts) > 0 {
-					j.notify.Send(chat, tr(o.Lang, "j_expired", int(j.cfg.Keep.Hours()/24)))
+					j.notify.SendRich(chat, j.msg(o.Lang, tr(o.Lang, "j_expired", int(j.cfg.Keep.Hours()/24)), true))
 				}
 			case left <= 0 && -left > j.cfg.Keep.Milliseconds()-3*day && o.Warned < 3 && len(o.Accounts) > 0:
 				o.Warned = 3
 				j.dirty[chat] = true
-				j.notify.Send(chat, tr(o.Lang, "j_wipe_soon"))
+				j.notify.SendRich(chat, j.msg(o.Lang, tr(o.Lang, "j_wipe_soon"), true))
 			case left <= 0 && -left > j.cfg.Keep.Milliseconds():
 				// подписка давно закончилась — ключи и история удаляются
 				had := len(o.Accounts) > 0
@@ -500,7 +502,7 @@ func (j *Journal) housekeeping() {
 			if a.ExpiresAt > 0 && a.ExpiresAt-now < 7*day && !a.St.ExpWarned {
 				a.St.ExpWarned = true
 				j.dirty[chat] = true
-				j.notify.Send(chat, tr(o.Lang, "j_key_exp", accountTitle(a), fmtDay(a.ExpiresAt)))
+				j.notify.SendRich(chat, j.msg(o.Lang, tr(o.Lang, "j_key_exp", accountTitle(a), fmtDay(a.ExpiresAt)), false))
 			}
 		}
 	}
@@ -558,7 +560,7 @@ func (j *Journal) credit(o *Owner, invoice int64) bool {
 		a.St.NextAt = min(a.St.NextAt, now)
 	}
 	j.dirty[o.Chat] = true
-	j.notify.Send(o.Chat, tr(o.Lang, "j_paid", fmtDay(o.PaidUntil)))
+	j.notify.SendRich(o.Chat, j.msg(o.Lang, tr(o.Lang, "j_paid", fmtDay(o.PaidUntil)), false))
 	return true
 }
 
@@ -890,14 +892,52 @@ func (j *Journal) Data(chat int64, id string, gen, fillsFrom, fundingFrom int64)
 
 // ---------- бот ----------
 
-// BotStatus — ответ на /journal.
-func (j *Journal) BotStatus(chat int64, l string) string {
-	s := j.Status(chat)
-	j.mu.Lock()
-	if o := j.owners[chat]; o != nil {
-		l = o.Lang
+// msg — сообщение бота о подписке или ключах с кнопками: «оплатить» и «открыть журнал».
+func (j *Journal) msg(l, text string, pay bool) Msg {
+	m := Msg{Text: text}
+	if pay && j.pay != nil {
+		m.Rows = append(m.Rows, []Button{{Text: tr(l, "b_pay", j.cfg.Price), Data: "/pay"}})
 	}
-	j.mu.Unlock()
+	if j.cfg.JournalURL != "" {
+		m.Rows = append(m.Rows, []Button{{Text: tr(l, "b_open_journal"), URL: j.cfg.JournalURL}})
+	}
+	return m
+}
+
+// Lang — язык сообщений владельца; пусто — чат журналом не пользовался.
+func (j *Journal) Lang(chat int64) string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if o := j.owners[chat]; o != nil {
+		return o.Lang
+	}
+	return ""
+}
+
+// SetLang меняет язык сообщений владельца (выбран в боте). false — такого владельца нет.
+func (j *Journal) SetLang(chat int64, l string) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	o := j.owners[chat]
+	if o == nil {
+		return false
+	}
+	o.Lang = lang(l)
+	j.dirty[chat] = true
+	return true
+}
+
+// Paying — чат платит за подписку (не бесплатный доступ и не пробный срок без оплаты).
+func (j *Journal) Paying(chat int64) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	o := j.owners[chat]
+	return o != nil && len(o.PaidIDs) > 0 && o.PaidUntil > j.ms()
+}
+
+// BotStatus — ответ на /journal.
+func (j *Journal) BotStatus(chat int64, l string) Msg {
+	s := j.Status(chat)
 	var lines []string
 	switch {
 	case s.Free:
@@ -910,22 +950,33 @@ func (j *Journal) BotStatus(chat int64, l string) string {
 		lines = append(lines, tr(l, "j_st_none", j.cfg.Price, int(j.cfg.Period.Hours()/24), j.cfg.Slots))
 	}
 	lines = append(lines, tr(l, "j_st_accounts", len(s.Accounts), s.Slots))
+	m := Msg{Text: strings.Join(lines, "\n")}
 	if !s.Free {
-		lines = append(lines, tr(l, "j_st_pay"))
+		label := tr(l, "b_pay", j.cfg.Price)
+		if s.Active {
+			label = tr(l, "b_renew", j.cfg.Price)
+		}
+		m.Rows = append(m.Rows, []Button{{Text: label, Data: "/pay"}})
 	}
-	return strings.Join(lines, "\n")
+	if j.cfg.JournalURL != "" {
+		m.Rows = append(m.Rows, []Button{{Text: tr(l, "b_open_journal"), URL: j.cfg.JournalURL}})
+	}
+	m.Rows = append(m.Rows, []Button{{Text: tr(l, "b_menu"), Data: "/menu"}})
+	return m
 }
 
-// BotPay — ответ на /pay.
-func (j *Journal) BotPay(ctx context.Context, chat int64, l string) string {
+// BotPay — ответ на /pay: счёт с кнопкой оплаты.
+func (j *Journal) BotPay(ctx context.Context, chat int64, l string) Msg {
+	back := []Button{{Text: tr(l, "b_menu"), Data: "/menu"}}
 	url, err := j.Pay(ctx, chat, l)
 	switch {
 	case errors.Is(err, errJNoPay):
-		return tr(l, "j_st_free")
+		return Msg{Text: tr(l, "j_st_free"), Rows: [][]Button{back}}
 	case err != nil:
-		return tr(l, "j_pay_fail")
+		return Msg{Text: tr(l, "j_pay_fail"), Rows: [][]Button{{{Text: tr(l, "b_retry"), Data: "/pay"}}, back}}
 	}
-	return tr(l, "j_pay", j.cfg.Price, int(j.cfg.Period.Hours()/24), j.cfg.Slots, url)
+	return Msg{Text: tr(l, "j_pay", j.cfg.Price, int(j.cfg.Period.Hours()/24), j.cfg.Slots),
+		Rows: [][]Button{{{Text: tr(l, "b_pay_open", j.cfg.Price), URL: url}}, back}}
 }
 
 func (j *Journal) Stats() map[string]int {

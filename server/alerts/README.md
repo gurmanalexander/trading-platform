@@ -16,6 +16,21 @@ to Telegram and/or as browser push notifications.
 - No sign-up. In the terminal: Connect Telegram (the bot opens, press Start) or Turn on push notifications.
   The server only receives what an alert needs: exchange, symbol, price, direction.
 
+## The bot
+
+- **Buttons.** Everything is done with buttons under the messages: my alerts, the trade journal, paying and
+  renewing, supporting the project, switching the language, turning notifications off (with a confirmation). The
+  same actions exist as commands, listed with hints in the Telegram menu: `/menu`, `/list`, `/journal`, `/pay`,
+  `/donate`, `/lang`, `/stop`.
+- **Two languages.** The bot answers in the language of the terminal or journal it was connected from; before
+  anything is connected, in the user's Telegram language (Russian, otherwise English). The language can be switched
+  with a button and the choice is remembered. The command menu is set in both languages.
+- **A monthly thank-you.** People who use notifications for free get a thank-you every 30 days with a way to
+  support the project, the same ways as the terminal's Support the project window. It goes only to chats whose
+  terminal was active in the last month, not sooner than a month after connecting, and never to paying
+  subscribers. The message has a "Don't remind me again" button. `DONATE=off` turns this and `/donate` off.
+- `SITE_URL` is the terminal's address: with it messages get "Open the terminal" and "Open the journal" buttons.
+
 ## Load
 
 Nearly all load is inbound exchange traffic, and it depends on the number of symbols, not users.
@@ -103,7 +118,7 @@ and adds read-only keys on the journal's Accounts tab.
   build trades or statistics: the journal does that itself, with the same code it uses with the extension.
 - **Subscription.** Bound to a Telegram chat: $5 for 30 days and up to 5 accounts by default. Payment is a Crypto Pay
   invoice (@CryptoBot); the user picks the asset in the bot. No webhook is needed: the server polls the invoice.
-  There is no auto-renewal: the bot reminds three days before the end and `/pay` sends a new invoice. When the
+  There is no auto-renewal: the bot reminds three days before the end and offers a renew button (or `/pay`). When the
   subscription ends, collection stops; keys and history are kept for `JOURNAL_KEEP_DAYS` more days and then deleted.
 - **Without payment.** If `CRYPTOPAY_TOKEN` is not set, collection is open to everyone who connected to the bot
   (your own server for yourself). Chats in `JOURNAL_FREE` never pay, even with payment on.
@@ -164,6 +179,8 @@ from the code, not load measurements.
 | `PUSH` | `on` | `off` turns push notifications off |
 | `VAPID_PRIVATE_KEY` (`_FILE`) | created in `DATA_DIR/vapid.key` | push key (base64url) |
 | `VAPID_SUBJECT` | first https address in `ALLOWED_ORIGINS` | contact for push services: `https://…` or `mailto:…` |
+| `SITE_URL` | — | the terminal's address (https://…) for bot buttons; the journal is next to it, in `journal` |
+| `DONATE` | `on` | `off`: the bot does not offer to support the project |
 | `JOURNAL` | `off` | `on` turns trade collection for the journal on |
 | `JOURNAL_KEY` (`_FILE`) | — | master key that encrypts exchange keys, required with `JOURNAL=on` (`alerts genkey`) |
 | `CRYPTOPAY_TOKEN` (`_FILE`) | — | Crypto Pay app token; without it collection is free |

@@ -14,6 +14,7 @@ type sent struct {
 type fakeBot struct{ out []sent }
 
 func (b *fakeBot) Send(chat int64, text string) { b.out = append(b.out, sent{chat, text}) }
+func (b *fakeBot) SendRich(chat int64, m Msg)   { b.Send(chat, m.Text) }
 
 type fakeSubs struct{ want map[Venue]map[string]bool }
 
