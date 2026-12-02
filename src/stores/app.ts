@@ -367,6 +367,8 @@ export const app = reactive({
   intervalInput: null as null | { text: string },
   hotkeysOpen: false,
   gotoOpen: false,
+  /** «Перейти к дате» — во всех окнах раскладки */
+  gotoAll: true,
   /** счётчик запросов «поставить курсор в поле цены оповещения» (Alt+A) */
   alertFocus: 0,
   /** окно ввода текста: новый текст в точке pt либо правка рисунка id */
@@ -383,6 +385,8 @@ export const app = reactive({
   screenerFilterOpen: false,
   syncOpen: false,
   tutorialOpen: false,
+  /** часть видео-обзора, с которой открыть «Обучение» (из подсказки дня); null — с начала */
+  tutorialChapter: null as number | null,
   donateOpen: false,
   onboardingOpen: firstRun,
   /** код синхронизации, пришедший по ссылке: окно синхронизации откроется с ним */

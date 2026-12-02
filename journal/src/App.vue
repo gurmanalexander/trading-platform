@@ -4,6 +4,7 @@ import Icon from '../../src/components/Icon.vue'
 import { load, save } from '../../src/lib/storage'
 import { onWake } from '../../src/lib/wake'
 import SyncDialog from './components/SyncDialog.vue'
+import TipCard from './components/TipCard.vue'
 import TradeDrawer from './components/TradeDrawer.vue'
 import { i18n, t } from './lib/i18n'
 import { boards, initBoards } from './store/boards'
@@ -12,6 +13,7 @@ import { initExtras } from './store/extras'
 import { pollCollector, refreshServer, startCollector } from './store/collector'
 import { init, pollNow, prefs, setDemo, refresh, state } from './store/journal'
 import { cloud, startSync } from './store/sync'
+import { startTips, tips, toggleTips } from './store/tips'
 import { tvxHome, ui, type Tab } from './store/view'
 import Accounts from './views/Accounts.vue'
 import Board from './views/Board.vue'
@@ -91,6 +93,7 @@ onMounted(async () => {
   startSync()
   startBridgeConfig()
   void startCollector()
+  startTips()
   // историю догружает мост, по своему расписанию; журнал лишь чаще спрашивает его, когда на него смотрят
   onWake(() => {
     ui.now = Date.now()
@@ -129,6 +132,7 @@ const loaded = computed(() => state.ready && boards.loaded)
       <button class="btn" :title="t('Синхронизация устройств')" :aria-label="t('Синхронизация устройств')" @click="ui.syncOpen = true">
         <Icon :name="cloud.code && cloud.online ? 'cloud' : 'cloudOff'" :size="18" :class="{ faint: !cloud.code }" />
       </button>
+      <button class="btn" :class="{ on: tips.current }" :title="t('Подсказка дня: приёмы работы с журналом')" :aria-label="t('Подсказка дня: приёмы работы с журналом')" @click="toggleTips"><Icon name="bulb" :size="18" /></button>
       <button class="btn" :title="t('Тёмная или светлая тема')" :aria-label="t('Тёмная или светлая тема')" @click="toggleTheme"><Icon :name="theme === 'dark' ? 'sun' : 'moon'" :size="18" /></button>
       <button class="btn lang" :aria-label="t('Язык')" @click="i18n.lang = i18n.lang === 'ru' ? 'en' : 'ru'">{{ i18n.lang === 'ru' ? 'EN' : 'RU' }}</button>
       <a class="btn to-tvx" :href="tvxHome()"><Icon name="chart" :size="18" /><span>{{ t('Графики') }}</span></a>
@@ -173,6 +177,9 @@ const loaded = computed(() => state.ready && boards.loaded)
       </button>
     </nav>
 
+    <Transition name="tip">
+      <TipCard v-if="tips.current" />
+    </Transition>
     <TradeDrawer />
     <SyncDialog v-if="ui.syncOpen" />
   </div>
