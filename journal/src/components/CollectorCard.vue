@@ -110,7 +110,7 @@ const errorText = computed(() => {
         <a class="btn bordered" :href="collector.link" target="_blank" rel="noopener">{{ t('Открыть бота ещё раз') }}</a>
         <button class="btn" @click="cancelConnect">{{ t('Отмена') }}</button>
       </div>
-      <button v-else class="btn primary" :disabled="collector.busy" @click="connect"><Icon name="send" :size="16" /> {{ t('Подключить через Telegram') }}</button>
+      <button v-else class="btn primary" :disabled="collector.busy" @click="connect"><Icon name="cloud" :size="16" /> {{ t('Подключить через Telegram') }}</button>
     </template>
 
     <!-- подключено -->
