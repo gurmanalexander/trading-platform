@@ -44,7 +44,7 @@ const (
 	devicesInChat = 10
 	userIdle      = 180 * 24 * time.Hour // устройство без оповещений, не заходившее полгода, забываем
 	bareIdle      = 24 * time.Hour       // устройство без каналов (не включили пуши) удаляем через сутки
-	thanksEvery   = 30 * 24 * time.Hour  // раз в месяц — «спасибо» бесплатным пользователям
+	thanksAfter   = 30 * 24 * time.Hour  // «спасибо» бесплатным пользователям — не раньше чем через месяц после подключения
 )
 
 // Engine владеет всем состоянием и работает в одной горутине: без блокировок и гонок.
@@ -355,38 +355,44 @@ func (e *Engine) Start(chat int64, code, tgLang string) string {
 	return tr(u.Lang, text)
 }
 
-// thank — раз в месяц благодарит тех, кто пользуется уведомлениями бесплатно, и предлагает поддержать
-// проект. Только живым чатам (терминал заходил за последний месяц), не раньше чем через месяц после
-// подключения, и не тем, кто платит за подписку или попросил не напоминать.
+// thankAt — когда в этом месяце написать чату «спасибо»: случайный для чата день с 10-го по 15-е
+// и случайный дневной час (UTC). Для одного чата и месяца ответ всегда один и тот же, у разных
+// чатов — разный: сообщения не уходят всем разом.
+func thankAt(chat int64, now time.Time) time.Time {
+	y, m, _ := now.UTC().Date()
+	h := sha256.Sum256([]byte(fmt.Sprintf("thanks|%d|%d|%d", chat, y, m)))
+	return time.Date(y, m, 10+int(h[0])%6, 8+int(h[1])%10, int(h[2])%60, 0, 0, time.UTC)
+}
+
+// thank — раз в месяц, в случайный день с 10-го по 15-е, благодарит тех, кто пользуется уведомлениями
+// бесплатно, и предлагает поддержать проект. Только живым чатам (терминал заходил за последний месяц),
+// не раньше чем через месяц после подключения, и не тем, кто платит за подписку.
 func (e *Engine) thank() {
 	if e.Thanks == nil {
 		return
 	}
-	now, every := e.ms(), thanksEvery.Milliseconds()
+	now := e.now().UTC()
+	if now.Day() < 10 || now.Day() > 15 {
+		return
+	}
+	ms, month := now.UnixMilli(), thanksAfter.Milliseconds()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 	for chat, devices := range e.byChat {
 		var last, seen int64
-		first, off, l := now, false, ""
+		first, l := ms, ""
 		for _, u := range devices {
 			last, seen, first = max(last, u.Thanked), max(seen, u.Seen), min(first, u.Created)
-			off = off || u.NoThanks
 			l = u.Lang
 		}
-		if off || now-max(last, first) < every || now-seen > every || (e.Paying != nil && e.Paying(chat)) {
+		// в этом месяце уже писали; подключён недавно; давно не заходил; его час ещё не настал; платит
+		if last >= monthStart || ms-first < month || ms-seen > month || now.Before(thankAt(chat, now)) || (e.Paying != nil && e.Paying(chat)) {
 			continue
 		}
 		for _, u := range devices {
-			u.Thanked = now
+			u.Thanked = ms
 			e.dirty[u.Key] = true
 		}
 		e.notify.SendRich(chat, e.Thanks(l))
-	}
-}
-
-// NoThanks — чат попросил больше не напоминать о поддержке проекта.
-func (e *Engine) NoThanks(chat int64) {
-	for _, u := range e.byChat[chat] {
-		u.NoThanks = true
-		e.dirty[u.Key] = true
 	}
 }
 

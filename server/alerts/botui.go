@@ -80,7 +80,7 @@ func (ui *BotUI) menuRows(l string) [][]Button {
 
 func (ui *BotUI) back(l string) []Button { return []Button{{Text: tr(l, "b_menu"), Data: "/menu"}} }
 
-// DonateMsg — как поддержать проект. thanks — ежемесячное «спасибо» с кнопкой «не напоминать».
+// DonateMsg — как поддержать проект. thanks — ежемесячное «спасибо».
 func (ui *BotUI) DonateMsg(l string, thanks bool) Msg {
 	head := tr(l, "donate_head")
 	if thanks {
@@ -90,9 +90,7 @@ func (ui *BotUI) DonateMsg(l string, thanks bool) Msg {
 		{{Text: tr(l, "b_binance_pay"), URL: donatePayURL}},
 		{{Text: tr(l, "b_star"), URL: repoURL}},
 	}}
-	if thanks {
-		m.Rows = append(m.Rows, []Button{{Text: tr(l, "b_nothanks"), Data: "/nothanks"}})
-	} else {
+	if !thanks {
 		m.Rows = append(m.Rows, ui.back(l))
 	}
 	return m
@@ -176,11 +174,6 @@ func (ui *BotUI) Handle(u Update) string {
 			ui.bot.SendRich(u.Chat, ui.DonateMsg(l, false))
 			return ""
 		}
-
-	case "/nothanks":
-		e.Do(func() { e.NoThanks(u.Chat) })
-		send(tr(l, "nothanks"), ui.back(l))
-		return ""
 
 	case "/lang":
 		switch {

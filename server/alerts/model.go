@@ -84,12 +84,10 @@ type User struct {
 	Lang    string   `json:"lang"`
 	Created int64    `json:"created"`
 	Seen    int64    `json:"seen"`
-	// Thanked — когда чату последний раз писали «спасибо» с предложением поддержать проект;
-	// NoThanks — попросил больше не напоминать
-	Thanked  int64             `json:"thanked,omitempty"`
-	NoThanks bool              `json:"noThanks,omitempty"`
-	Alerts   map[string]*Alert `json:"alerts"`
-	Fired    map[string]Fired  `json:"fired"`
+	// Thanked — когда чату последний раз писали «спасибо» с предложением поддержать проект
+	Thanked int64             `json:"thanked,omitempty"`
+	Alerts  map[string]*Alert `json:"alerts"`
+	Fired   map[string]Fired  `json:"fired"`
 }
 
 // Tick — состояние минутной свечи: из websocket (текущая) или из REST (догоняем пропущенное).

@@ -180,50 +180,81 @@ func TestBotThanks(t *testing.T) {
 	jr := newJRig(t, true)
 	r := newUIRig(t, jr.j)
 	r.e.Paying = jr.j.Paying
-	day := 24 * time.Hour
-	r.link(10, "ru", false) // бесплатный пользователь уведомлений
+	at := func(y int, m time.Month, d, h int) {
+		r.e.Do(func() { r.now = time.Date(y, m, d, h, 0, 0, 0, time.UTC) })
+	}
+	at(2027, 1, 20, 12)
+	for chat := int64(100); chat < 140; chat++ {
+		r.link(chat, "ru", false) // бесплатные пользователи уведомлений
+	}
 	r.link(11, "en", false) // платит за журнал
 	r.link(12, "ru", false) // давно не заходил
+	jr.now = time.Date(2027, 1, 20, 12, 0, 0, 0, time.UTC)
 	jr.j.mu.Lock()
-	jr.j.owners[11] = &Owner{Chat: 11, PaidUntil: jr.j.ms() + (400 * day).Milliseconds(), PaidIDs: []int64{1}}
+	jr.j.owners[11] = &Owner{Chat: 11, PaidUntil: time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli(), PaidIDs: []int64{1}}
 	jr.j.mu.Unlock()
 
-	thanks := func() map[int64]int {
-		out := map[int64]int{}
+	// сколько «спасибо» ушло
+	count := func() int {
+		n := 0
 		r.bot.mu.Lock()
 		defer r.bot.mu.Unlock()
 		for _, m := range r.bot.rich {
 			if strings.Contains(m.Text, "Спасибо, что пользуетесь") || strings.Contains(m.Text, "Thank you for using") {
-				out[int64(len(m.Rows))]++ // считаем по числу сообщений
+				n++
 			}
-		}
-		return out
-	}
-	count := func() int {
-		n := 0
-		for _, v := range thanks() {
-			n += v
 		}
 		return n
 	}
-	step := func(d time.Duration, alive ...int64) {
-		r.e.Do(func() {
-			r.now = r.now.Add(d)
-			for _, chat := range alive {
-				for _, u := range r.e.byChat[chat] {
-					u.Seen = r.e.ms()
-				}
+	// час за часом: все, кроме чата 12, «заходят»
+	run := func(y int, m time.Month, from, to int) {
+		for d := from; d <= to; d++ {
+			for h := 0; h < 24; h++ {
+				at(y, m, d, h)
+				r.e.Do(func() {
+					for chat, devices := range r.e.byChat {
+						for _, u := range devices {
+							if chat != 12 {
+								u.Seen = r.e.ms()
+							}
+						}
+					}
+					r.e.cleanup()
+				})
 			}
-			r.e.cleanup()
-		})
+		}
 	}
-	step(10*day, 10, 11)
+	// подключились 20 января: в феврале месяца ещё не прошло
+	run(2027, 2, 9, 16)
 	if count() != 0 {
-		t.Fatal("спасибо раньше чем через месяц после подключения")
+		t.Fatalf("спасибо раньше чем через месяц после подключения: %d", count())
 	}
-	step(21*day, 10, 11)
-	if count() != 1 {
-		t.Fatalf("через месяц: %d сообщений (платящему и пропавшему не пишем)", count())
+	// март: до 10-го — никому
+	run(2027, 3, 1, 9)
+	if count() != 0 {
+		t.Fatal("спасибо до 10-го числа")
+	}
+	// с 10-го по 15-е — каждому по одному разу, в разные дни
+	perDay := map[int]int{}
+	for d := 10; d <= 15; d++ {
+		before := count()
+		run(2027, 3, d, d)
+		perDay[d] = count() - before
+	}
+	if count() != 40 {
+		t.Fatalf("за март: %d (платящему и пропавшему не пишем)", count())
+	}
+	days := 0
+	for _, n := range perDay {
+		if n > 0 {
+			days++
+		}
+		if n > 20 {
+			t.Fatalf("почти все в один день: %v", perDay)
+		}
+	}
+	if days < 4 {
+		t.Fatalf("дни не разбросаны: %v", perDay)
 	}
 	r.bot.mu.Lock()
 	m := r.bot.rich[len(r.bot.rich)-1]
@@ -233,25 +264,28 @@ func TestBotThanks(t *testing.T) {
 			t.Fatalf("в сообщении нет %q", want)
 		}
 	}
-	if !m.HTML || !strings.Contains(buttons(m), donatePayURL) || !strings.Contains(buttons(m), "Больше не напоминать→/nothanks") {
+	if !m.HTML || !strings.Contains(buttons(m), donatePayURL) || strings.Contains(buttons(m), "/menu") {
 		t.Fatalf("кнопки: %s", buttons(m))
 	}
-	step(10*day, 10, 11)
-	if count() != 1 {
-		t.Fatal("спасибо чаще раза в месяц")
+	// до конца месяца — больше ни одного
+	run(2027, 3, 16, 31)
+	if count() != 40 {
+		t.Fatal("второе спасибо в том же месяце")
 	}
-	step(21*day, 10, 11)
-	if count() != 2 {
-		t.Fatalf("второй месяц: %d", count())
+	// в апреле — снова по одному
+	run(2027, 4, 1, 30)
+	if count() != 80 {
+		t.Fatalf("за апрель: %d", count()-40)
 	}
-	// попросил не напоминать
-	r.say(10, "/nothanks", "")
-	step(31*day, 10, 11)
-	if count() != 2 {
-		t.Fatal("напомнили после отказа")
+	// момент для чата и месяца постоянен и лежит в окне 10–15 числа, днём
+	for chat := int64(1); chat < 500; chat++ {
+		a := thankAt(chat, time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC))
+		if a.Day() < 10 || a.Day() > 15 || a.Hour() < 8 || a.Hour() > 17 || !a.Equal(thankAt(chat, time.Date(2027, 5, 28, 0, 0, 0, 0, time.UTC))) {
+			t.Fatalf("момент для чата %d: %v", chat, a)
+		}
 	}
 	// поддержать можно и самому, из меню
-	if m = r.say(10, "/donate", ""); !strings.Contains(m.Text, "Поддержать проект") || strings.Contains(buttons(m), "/nothanks") {
+	if m = r.say(100, "/donate", ""); !strings.Contains(m.Text, "Поддержать проект") || !strings.Contains(buttons(m), "/menu") {
 		t.Fatalf("/donate: %s", buttons(m))
 	}
 }
@@ -299,7 +333,7 @@ func TestTextsBilingual(t *testing.T) {
 	// кнопки укладываются в ограничение Telegram на callback_data
 	m := (&BotUI{cfg: Config{Donate: true}}).DonateMsg("ru", true)
 	raw, _ := json.Marshal(m.params(1))
-	if !strings.Contains(string(raw), `"parse_mode":"HTML"`) || !strings.Contains(string(raw), `"callback_data":"/nothanks"`) {
+	if !strings.Contains(string(raw), `"parse_mode":"HTML"`) || !strings.Contains(string(raw), `"url":"`+donatePayURL+`"`) {
 		t.Fatalf("параметры сообщения: %s", raw)
 	}
 }

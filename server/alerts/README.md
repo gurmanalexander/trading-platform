@@ -25,10 +25,11 @@ to Telegram and/or as browser push notifications.
 - **Two languages.** The bot answers in the language of the terminal or journal it was connected from; before
   anything is connected, in the user's Telegram language (Russian, otherwise English). The language can be switched
   with a button and the choice is remembered. The command menu is set in both languages.
-- **A monthly thank-you.** People who use notifications for free get a thank-you every 30 days with a way to
-  support the project, the same ways as the terminal's Support the project window. It goes only to chats whose
-  terminal was active in the last month, not sooner than a month after connecting, and never to paying
-  subscribers. The message has a "Don't remind me again" button. `DONATE=off` turns this and `/donate` off.
+- **A monthly thank-you.** People who use notifications for free get a thank-you once a month with a way to
+  support the project, the same ways as the terminal's Support the project window. It goes out on a day picked at
+  random for each chat between the 10th and the 15th, during the day (UTC). It goes only to chats whose terminal
+  was active in the last month, not sooner than a month after connecting, and never to paying subscribers.
+  `DONATE=off` turns this and `/donate` off.
 - `SITE_URL` is the terminal's address: with it messages get "Open the terminal" and "Open the journal" buttons.
 
 ## Load
