@@ -33,6 +33,17 @@
       if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
       document.documentElement.dataset.theme = t
     </script>
+    <script>
+      // Обезличенный счётчик посещений Cloudflare Web Analytics: без cookies и персональных данных.
+      // Работает только на официальном адресе и не во встроенном режиме ?embed; копии tvx на других адресах ничего не отправляют.
+      if (location.hostname === 'app.tvxway.com' && !new URLSearchParams(location.search).has('embed')) {
+        var b = document.createElement('script')
+        b.defer = true
+        b.src = 'https://static.cloudflareinsights.com/beacon.min.js'
+        b.setAttribute('data-cf-beacon', '{"token":"d098b92f0ab34824b0dd33aeba4840b8"}')
+        document.head.appendChild(b)
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
