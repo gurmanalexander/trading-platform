@@ -7,7 +7,7 @@
 **Fast, TradingView-style charts in your browser. Multi-chart layouts, drawing tools, long/short positions,
 ATR toolkit, screener, watchlists and alerts — no sign-up, no ads, no API keys.**
 
-[![Open the app](https://img.shields.io/badge/Open%20the%20app-%E2%86%92-2962ff?style=for-the-badge)](https://gurmanalexander.github.io/trading-platform/)
+[![Open the app](https://img.shields.io/badge/Open%20the%20app-%E2%86%92-2962ff?style=for-the-badge)](https://app.tvxway.com/)
 
 [![Build](https://github.com/gurmanalexander/trading-platform/actions/workflows/pages.yml/badge.svg)](https://github.com/gurmanalexander/trading-platform/actions/workflows/pages.yml)
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
@@ -26,12 +26,14 @@ ATR toolkit, screener, watchlists and alerts — no sign-up, no ads, no API keys
 ## Why tvx
 
 - **Free and private.** Everything runs in your browser and talks directly to public exchange APIs.
-  No account, no server, no tracking. Your layouts, drawings and lists stay on your device.
+  No account, no server, no cookies. Your layouts, drawings and lists stay on your device.
+  The official address counts visits with Cloudflare Web Analytics — no cookies, no personal data;
+  copies of tvx hosted anywhere else send nothing.
 - **Built for intraday traders.** Levels drawn on the daily chart show up on the 5-minute one,
   positions show live progress in R, the ATR table tells you stop, target and how much of the day's range is gone.
 - **Lightweight.** About **210 KB** on first load — all JavaScript and CSS, gzipped; the whole app with every
   dialog is ~270 KB. Big web platforms usually download several megabytes of scripts before the first chart appears.
-  No UI kits, no trackers, no backend — it opens instantly and runs smoothly even on an old phone.
+  No UI kits, no ad trackers, no backend — it opens instantly and runs smoothly even on an old phone.
 - **Fast.** Canvas charts ([Lightweight Charts](https://github.com/tradingview/lightweight-charts)),
   one WebSocket per exchange, up to 8 synchronized charts on screen.
 - **Works everywhere.** Desktop, tablet and phone; install it to your home screen as an app (PWA).
@@ -101,7 +103,7 @@ ATR toolkit, screener, watchlists and alerts — no sign-up, no ads, no API keys
 
 <img src="docs/screenshots/journal.png" alt="tvx journal dashboard: net profit, win rate, profit factor, drawdown, cumulative profit, open positions, profit by day and by coin" width="100%" />
 
-**[tvx journal](https://gurmanalexander.github.io/trading-platform/journal/)** turns your Binance and Bybit futures
+**[tvx journal](https://app.tvxway.com/journal/)** turns your Binance and Bybit futures
 history into statistics — with no server and no sign-up, in the same spirit as the terminal.
 
 - **Dashboards you build yourself.** A grid of widgets you drag, resize and configure; as many dashboards as you
@@ -189,7 +191,7 @@ automatically on every push to `main` (`.github/workflows/pages.yml`).
 ## Support the project
 
 tvx is free and has no ads. If it helps your trading, you can support its development:
-[open the donate window in the app](https://gurmanalexander.github.io/trading-platform/#donate) (QR codes, copy buttons)
+[open the donate window in the app](https://app.tvxway.com/#donate) (QR codes, copy buttons)
 or send USDT directly:
 
 | Method | Address |
