@@ -25,12 +25,14 @@ const outBase = process.env.TVX_EXT_OUT ? join(root, process.env.TVX_EXT_OUT) : 
 const dev = process.argv.includes('--dev')
 const mock = process.env.TVX_BRIDGE_MOCK ?? ''
 const tick = Number(process.env.TVX_BRIDGE_TICK) || 5
-const site = process.env.TVX_JOURNAL_SITE ?? 'https://gurmanalexander.github.io/trading-platform/journal/'
+const site = process.env.TVX_JOURNAL_SITE ?? 'https://app.tvxway.com/journal/'
+// Прежний адрес журнала: GitHub Pages теперь переадресует с него на app.tvxway.com, но мост на нём тоже отвечает
+const legacy = process.env.TVX_JOURNAL_SITE ? [] : ['https://gurmanalexander.github.io/trading-platform/journal/']
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 // Кому мост отвечает: начала адресов (проверяет фоновая часть) и шаблоны для манифеста
-const sites = [site, ...(dev ? ['http://localhost:', 'http://127.0.0.1:'] : [])]
-const matches = [site + '*', ...(dev ? ['http://localhost/*', 'http://127.0.0.1/*'] : [])]
+const sites = [site, ...legacy, ...(dev ? ['http://localhost:', 'http://127.0.0.1:'] : [])]
+const matches = [site + '*', ...legacy.map((l) => l + '*'), ...(dev ? ['http://localhost/*', 'http://127.0.0.1/*'] : [])]
 // Куда расширению разрешено обращаться с ключом
 const hosts = mock ? [new URL(mock).origin] : ['https://fapi.binance.com', 'https://api.binance.com', 'https://api.bybit.com', 'https://api.bytick.com']
 

@@ -7,7 +7,7 @@
 **Быстрые графики в браузере, как в TradingView: несколько окон, рисование, позиции лонг/шорт,
 ATR, отбор, списки и оповещения — без регистрации, без рекламы и без ключей API.**
 
-[![Открыть приложение](https://img.shields.io/badge/%D0%9E%D1%82%D0%BA%D1%80%D1%8B%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5-%E2%86%92-2962ff?style=for-the-badge)](https://gurmanalexander.github.io/trading-platform/)
+[![Открыть приложение](https://img.shields.io/badge/%D0%9E%D1%82%D0%BA%D1%80%D1%8B%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5-%E2%86%92-2962ff?style=for-the-badge)](https://app.tvxway.com/)
 
 [![Сборка](https://github.com/gurmanalexander/trading-platform/actions/workflows/pages.yml/badge.svg)](https://github.com/gurmanalexander/trading-platform/actions/workflows/pages.yml)
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
@@ -71,7 +71,7 @@ ATR, отбор, списки и оповещения — без регистр�
 ## Поддержать проект
 
 tvx бесплатный и без рекламы. Если он помогает вам в торговле — поддержите его развитие:
-[окно доната в приложении](https://gurmanalexander.github.io/trading-platform/#donate) (QR-коды, кнопки «Скопировать»)
+[окно доната в приложении](https://app.tvxway.com/#donate) (QR-коды, кнопки «Скопировать»)
 или переведите USDT напрямую:
 
 | Способ | Адрес |
@@ -264,7 +264,7 @@ tvx бесплатный и без рекламы. Если он помогае�
 
 <img src="docs/screenshots/ru/journal.png" alt="Доска журнала tvx: чистая прибыль, доля прибыльных сделок, профит-фактор, просадка, накопленная прибыль, открытые позиции, прибыль по дням и по монетам" width="100%" />
 
-**[Журнал tvx](https://gurmanalexander.github.io/trading-platform/journal/)** превращает историю ваших фьючерсных сделок
+**[Журнал tvx](https://app.tvxway.com/journal/)** превращает историю ваших фьючерсных сделок
 на Binance и Bybit в статистику — без сервера и регистрации, как и сам терминал.
 
 - **Доски, которые собираются под себя.** Сетка виджетов: их можно перетаскивать, менять размер и настраивать;
