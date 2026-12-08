@@ -958,6 +958,9 @@ const EN: Record<string, string> = {
   'Все журналы': 'All journals',
   'Все счета': 'All accounts',
   '{n} из {m}': '{n} of {m}',
+  'Ещё нет счёта на бирже?': 'No exchange account yet?',
+  '(скидка 10% на комиссию спота)': '(10% off spot fees)',
+  'это партнёрские ссылки': 'these are partner links',
 }
 
 export default EN

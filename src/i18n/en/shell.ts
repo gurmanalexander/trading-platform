@@ -329,4 +329,14 @@ export default {
   'Следующая / предыдущая запись дня': 'Next / previous entry of the day',
   'Строки «дата монета направление уровень» становятся записями журнала тестов': '“date coin side level” lines become test journal entries',
   'При открытом журнале': 'With the journal open',
+  'Счёт на бирже': 'Exchange account',
+  'Открыть счёт на Binance': 'Open a Binance account',
+  'Открыть счёт на Bybit': 'Open a Bybit account',
+  '−10% к комиссии спота': '−10% spot fees',
+  'Это партнёрские ссылки': 'These are partner links',
+  '— биржа отдаёт проекту часть своей комиссии, вы не платите больше.': '— the exchange gives the project part of its fee; you pay no more.',
+  'Бесплатный способ помочь — открыть счёт на бирже по партнёрской ссылке: биржа отдаёт проекту часть своей комиссии, а вы не платите больше.':
+    'A free way to help: open an exchange account through a partner link. The exchange gives the project part of its fee, and you pay no more.',
+  '(−10% к комиссии спота)': '(−10% spot fees)',
+  'что это': 'what is this',
 } satisfies Record<string, string>
