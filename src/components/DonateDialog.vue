@@ -6,7 +6,8 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import { app, isPhone } from '../stores/app'
 import { DONATE_METHODS, markDonateOpened, type DonateMethod } from '../lib/donate'
-import { t } from '../lib/i18n'
+import { i18n, t } from '../lib/i18n'
+import { REFERRAL, disclosureUrl } from '../lib/referral'
 
 // Поддержать проект. Сначала выбирают способ, потом видят только его: адрес, одну большую кнопку
 // «Скопировать» и предупреждение про сеть. QR-код — только у выбранного способа: на компьютере рядом
@@ -130,6 +131,13 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         <Icon name="qr" :size="15" />{{ qrOpen ? t('Скрыть QR-код') : t('Показать QR-код') }}
       </button>
 
+      <div class="ref-cta">
+        <Icon name="external" :size="16" />
+        <span>
+          {{ t('Бесплатный способ помочь — открыть счёт на бирже по партнёрской ссылке: биржа отдаёт проекту часть своей комиссии, а вы не платите больше.') }}
+          <span class="ref-links"><a :href="REFERRAL.binance" target="_blank" rel="sponsored noopener">Binance</a>{{ ' ' + t('(−10% к комиссии спота)') }} · <a :href="REFERRAL.bybit" target="_blank" rel="sponsored noopener">Bybit</a> · <a class="ref-what" :href="disclosureUrl(i18n.lang)" target="_blank" rel="noopener">{{ t('что это') }}</a></span>
+        </span>
+      </div>
       <a class="gh-cta" :href="REPO_URL" target="_blank" rel="noopener">
         <Icon name="github" :size="16" />
         <span>{{ t('Не готовы донатить? Поставьте звёздочку на GitHub — это тоже помогает') }}</span>
@@ -385,5 +393,31 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   .cta {
     height: 46px;
   }
+}
+.ref-cta {
+  display: flex;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ref-cta > :deep(svg) {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.ref-links {
+  display: block;
+  margin-top: 4px;
+}
+.ref-links a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ref-links a.ref-what {
+  color: var(--muted);
+  font-weight: 400;
 }
 </style>

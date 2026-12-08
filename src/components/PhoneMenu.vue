@@ -26,6 +26,7 @@ import { copyAll, copyCanvas, snapshotAll } from '../chart/snapshot'
 import { refreshAll, refreshing } from '../chart/refresh'
 import { MARKET_NAMES } from '../types'
 import { t, i18n, LANGS } from '../lib/i18n'
+import { REFERRAL, disclosureUrl } from '../lib/referral'
 
 // side — меню открывается сбоку от кнопки (телефон набок: кнопка стоит в боковой колонке)
 defineProps<{ side?: boolean }>()
@@ -151,6 +152,11 @@ loadStars()
           </select>
         </div>
 
+        <div class="menu-title">{{ t('Счёт на бирже') }}</div>
+        <a class="menu-item" :href="REFERRAL.binance" target="_blank" rel="sponsored noopener" @click="close()"><Icon name="external" :size="16" />{{ t('Открыть счёт на Binance') }} <span class="muted">{{ t('−10% к комиссии спота') }}</span></a>
+        <a class="menu-item" :href="REFERRAL.bybit" target="_blank" rel="sponsored noopener" @click="close()"><Icon name="external" :size="16" />{{ t('Открыть счёт на Bybit') }}</a>
+        <p class="ref-note muted"><a :href="disclosureUrl(i18n.lang)" target="_blank" rel="noopener">{{ t('Это партнёрские ссылки') }}</a>{{ ' ' + t('— биржа отдаёт проекту часть своей комиссии, вы не платите больше.') }}</p>
+
         <button class="menu-item" @click="(app.syncOpen = true), close()"><Icon name="cloud" :size="16" />{{ t('Синхронизация устройств…') }}</button>
         <button class="menu-item" @click="(app.transfer = { code: '' }), close()"><Icon name="share" :size="16" />{{ t('Перенос с другого устройства') }}</button>
         <button class="menu-item" @click="(app.colorsOpen = true), close()"><Icon name="pencil" :size="16" />{{ t('Свои цвета') }}</button>
@@ -225,5 +231,13 @@ a.menu-item {
 .donate :deep(svg) {
   color: #f23645;
   fill: currentColor;
+}
+.ref-note {
+  margin: 0 12px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ref-note a {
+  color: inherit;
 }
 </style>

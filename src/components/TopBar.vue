@@ -41,6 +41,7 @@ import { donate } from '../lib/donate'
 import { fmtStars, github, loadStars, REPO_URL } from '../lib/github'
 import { copyAll, copyCanvas, snapshotAll } from '../chart/snapshot'
 import { t, i18n, LANGS } from '../lib/i18n'
+import { REFERRAL, disclosureUrl } from '../lib/referral'
 
 const pane = activePane
 const favorites = computed(() => TIMEFRAMES.filter((t) => app.favTfs.includes(t.id)))
@@ -372,6 +373,11 @@ loadStars()
           </select>
         </div>
         <p class="menu-note muted">{{ t('На этой бирже и рынке открывается монета, если в строке или ссылке они не указаны.') }}</p>
+        <div class="menu-sep" />
+        <div class="menu-title">{{ t('Счёт на бирже') }}</div>
+        <a class="menu-item" :href="REFERRAL.binance" target="_blank" rel="sponsored noopener" @click="close()"><Icon name="external" :size="16" />{{ t('Открыть счёт на Binance') }} <span class="muted">{{ t('−10% к комиссии спота') }}</span></a>
+        <a class="menu-item" :href="REFERRAL.bybit" target="_blank" rel="sponsored noopener" @click="close()"><Icon name="external" :size="16" />{{ t('Открыть счёт на Bybit') }}</a>
+        <p class="menu-note muted"><a :href="disclosureUrl(i18n.lang)" target="_blank" rel="noopener">{{ t('Это партнёрские ссылки') }}</a>{{ ' ' + t('— биржа отдаёт проекту часть своей комиссии, вы не платите больше.') }}</p>
         <template v-if="canFullscreen">
           <div class="menu-sep" />
           <button class="menu-item" @click="fullscreen(), close()"><Icon name="maximize" :size="16" />{{ t('Во весь экран') }} <span class="muted">Shift+F</span></button>
@@ -727,5 +733,12 @@ loadStars()
   .symbol .tag {
     display: none;
   }
+}
+a.menu-item {
+  color: inherit;
+  text-decoration: none;
+}
+.menu-note a {
+  color: inherit;
 }
 </style>
