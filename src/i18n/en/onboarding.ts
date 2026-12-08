@@ -11,4 +11,8 @@ export default {
   'Биржа': 'Exchange',
   'Всё это можно изменить позже в настройках.': 'You can change all of this later in settings.',
   'Начать': 'Get started',
+  'Нет счёта на {ex}?': 'No {ex} account yet?',
+  'Открыть счёт': 'Open one',
+  '— со скидкой 10% на комиссию спота': '— with 10% off spot fees',
+  'партнёрская ссылка': 'partner link',
 } satisfies Record<string, string>

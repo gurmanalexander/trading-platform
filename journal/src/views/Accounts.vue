@@ -7,7 +7,8 @@ import { EXCHANGES, historyDaysOf } from '../core/protocol'
 import type { ExchangeId } from '../core/types'
 import { explainError } from '../lib/errors'
 import { fmtAgo, fmtDate } from '../lib/format'
-import { plural, t } from '../lib/i18n'
+import { i18n, plural, t } from '../lib/i18n'
+import { REFERRAL, disclosureUrl } from '../../../src/lib/referral'
 import { settings } from '../store/extras'
 import { collector, refreshServer, removeServerAccount, setServerDepth } from '../store/collector'
 import { detectBridge, prefs, refresh, removeAccount, setDemo, state, trades, type AccountView } from '../store/journal'
@@ -131,6 +132,7 @@ const browser = ref<'chromium' | 'firefox' | 'safari'>(/Firefox\//.test(ua) ? 'f
     <section class="card">
       <h3>{{ t('Счета') }}</h3>
       <p v-if="!state.accounts.length" class="muted none-l">{{ collector.info?.on ? t('Счетов пока нет. Добавьте ключ в расширении или на сервере сбора, подключите синхронизацию с другим устройством или включите демо-данные.') : t('Счетов пока нет. Добавьте ключ в расширении, подключите синхронизацию с другим устройством или включите демо-данные.') }}</p>
+      <p v-if="!state.accounts.length" class="muted none-l ref-l">{{ t('Ещё нет счёта на бирже?') }} <a :href="REFERRAL.binance" target="_blank" rel="sponsored noopener">Binance</a> {{ t('(скидка 10% на комиссию спота)') }} · <a :href="REFERRAL.bybit" target="_blank" rel="sponsored noopener">Bybit</a> · <a class="ref-tag" :href="disclosureUrl(i18n.lang)" target="_blank" rel="noopener">{{ t('это партнёрские ссылки') }}</a></p>
       <ul v-else class="acct-list">
         <li v-for="a in state.accounts" :key="a.id" class="acct-row">
           <div class="acct-main">
@@ -396,5 +398,11 @@ a.btn {
     grid-template-columns: 1fr;
     gap: 18px;
   }
+}
+.ref-l a {
+  color: var(--accent);
+}
+.ref-l a.ref-tag {
+  color: inherit;
 }
 </style>
