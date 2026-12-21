@@ -974,6 +974,9 @@ const EN: Record<string, string> = {
   'Демо-торговля: виртуальные деньги': 'Demo trading: virtual money',
   'Статистика демо-счёта': 'Demo account stats',
   'Расширение-мост берёт сделки и с демо-торговли Binance и Bybit: при добавлении ключа выберите «Демо-торговля». Демо-счёт идёт отдельно и помечен.': 'The bridge extension also collects trades from Binance and Bybit demo trading: choose “Demo trading” when adding the key. The demo account is kept separate and marked.',
+  'Ещё нет счёта на бирже?': 'No exchange account yet?',
+  '(скидка 10% на комиссию спота)': '(10% off spot fees)',
+  'это партнёрские ссылки': 'these are partner links',
 }
 
 export default EN

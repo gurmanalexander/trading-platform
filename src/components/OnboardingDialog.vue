@@ -5,6 +5,7 @@ import { app, finishOnboarding, type ThemePref } from '../stores/app'
 import { i18n, LANGS, t, type Lang } from '../lib/i18n'
 import { TIMEZONES, tzMenuLabel } from '../lib/timezone'
 import { EXCHANGE_NAMES, MARKET_NAMES, type ExchangeId, type MarketId } from '../types'
+import { REFERRAL, disclosureUrl } from '../lib/referral'
 
 // Первый запуск: язык, тема, часовой пояс (по умолчанию — как на устройстве) и биржа.
 // Всё можно поменять потом в настройках; окно показывается один раз.
@@ -74,6 +75,7 @@ function start() {
             <button v-for="m in MARKETS" :key="m" :class="{ on: market === m }" @click="market = m">{{ MARKET_NAMES[m] }}</button>
           </div>
         </div>
+        <p class="ob-ref">{{ t('Нет счёта на {ex}?', { ex: EXCHANGE_NAMES[exchange] }) }} <a :href="REFERRAL[exchange]" target="_blank" rel="sponsored noopener">{{ t('Открыть счёт') }}</a><template v-if="exchange === 'binance'">{{ ' ' + t('— со скидкой 10% на комиссию спота') }}</template> · <a class="ob-ref-tag" :href="disclosureUrl(i18n.lang)" target="_blank" rel="noopener">{{ t('партнёрская ссылка') }}</a></p>
       </section>
 
       <p class="ob-note">{{ t('Всё это можно изменить позже в настройках.') }}</p>
@@ -177,6 +179,18 @@ h1 {
 }
 .ob-row .field {
   height: 40px;
+}
+.ob-ref {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ob-ref a {
+  color: var(--accent);
+}
+.ob-ref a.ob-ref-tag {
+  color: var(--muted);
 }
 .ob-note {
   margin: 0;
