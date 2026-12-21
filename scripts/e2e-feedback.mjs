@@ -227,6 +227,29 @@ try {
   const sym = await ev(async () => (await import('/src/stores/app.ts')).app.panes[0].symbol.symbol)
   check(sym === 'SOLUSDT' && (await page.locator('.pop').count()) === 0, 'щелчок по окну открывает монету и закрывает окно', sym)
 
+  // ---------- испорченный запомненный вид (цены 10^85 от старой ошибки лог-шкалы) ----------
+  await ev(async () => {
+    const { app, setSymbol } = await import('/src/stores/app.ts')
+    const { setView, viewKey } = await import('/src/stores/views.ts')
+    const c = (await import('/src/chart/registry.ts')).chartAt(0)
+    app.view.coinView = true
+    app.panes[0].scale = 'log'
+    setView(viewKey('binance:futures:ETHUSDT', c.tf.id), { spacing: 8, realtime: false, offset: -40, center: c.bars.at(-50).time, price: { from: 9.16e85, to: 1.2e86 }, at: Date.now() })
+    setSymbol({ exchange: 'binance', market: 'futures', symbol: 'ETHUSDT' })
+  })
+  await sleep(3000)
+  const stale = await scale()
+  const left = await ev(async () => {
+    const c = (await import('/src/chart/registry.ts')).chartAt(0)
+    return (await import('/src/stores/views.ts')).getView('binance:futures:ETHUSDT|' + c.tf.id)?.price ?? null
+  })
+  check(stale.last >= stale.from && stale.last <= stale.to && left === null, 'испорченный запомненный вид не применяется и забывается', JSON.stringify({ stale, left }))
+  await ev(async () => {
+    const { app } = await import('/src/stores/app.ts')
+    app.view.coinView = false
+    app.panes[0].scale = 'normal'
+  })
+
   // ---------- свой светлый фон в тёмной теме ----------
   await ev(async () => {
     const { app } = await import('/src/stores/app.ts')
