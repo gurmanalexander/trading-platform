@@ -381,4 +381,7 @@ export default {
   'Объём позиции по риску': 'Position size by risk',
   'Выберите длинную или короткую позицию и щёлкните по строке объёма на её панели: депозит и риск (в % или сразу в $) можно задать прямо у позиции — количество монет посчитается само.':
     'Select a long or short position and click the size line on its panel: set the deposit and risk (in % or directly in $) right on the position, and the coin quantity is calculated for you.',
+  'Рисуйте прицелом': 'Draw with a crosshair',
+  'Выберите инструмент и ведите пальцем в любом месте экрана: прицел движется следом, а отпустили — точка встала. Короткое касание ставит точку прямо под пальцем.':
+    'Pick a tool and slide your finger anywhere on the screen: the crosshair follows it, and when you lift your finger the point is placed. A quick tap places the point right under your finger.',
 } satisfies Record<string, string>

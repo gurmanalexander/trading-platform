@@ -148,6 +148,14 @@ export class DrawingsLayer {
   private shiftHeld = false
   private hoverCursor = ''
   private pressing = false
+  /**
+   * Прицел на сенсорном экране, как в TradingView на телефоне: палец не ставит точку сразу, а ведёт
+   * перекрестие (со смещением — палец его не закрывает); отпустили — точка встала. Касание без
+   * протяжки ставит точку прямо под пальцем. Координаты — в окне графика (как у указателя).
+   */
+  private aim: XY | null = null
+  /** касание, которое ведёт прицел: где палец лёг и где тогда был прицел */
+  private aimTouch: { id: number; fx: number; fy: number; ax: number; ay: number; moved: boolean } | null = null
   private downAt: XY = { x: 0, y: 0 }
   private drag: Drag | null = null
   /** палец опустился на невыбранный рисунок: если не сдвинется — это выбор, иначе прокрутка графика */
@@ -516,23 +524,60 @@ export class DrawingsLayer {
       this.offs.push(() => target.removeEventListener(type, fn as EventListener, opts))
     }
 
-    // режим рисования
+    // режим рисования. Палец (кроме карандаша) ведёт прицел — см. aim
+    const aiming = (e: PointerEvent) => e.pointerType !== 'mouse' && app.tool !== 'brush' && this.draft?.type !== 'brush'
     on(overlay, 'pointerdown', (e) => {
       if (e.button > 0) return
       this.coarse = e.pointerType !== 'mouse'
       overlay.setPointerCapture(e.pointerId)
       const p = rel(e)
+      if (aiming(e)) {
+        // второй палец (щипок) прицел не трогает
+        if (this.aimTouch) return
+        const a = this.aim ?? p
+        this.aimTouch = { id: e.pointerId, fx: p.x, fy: p.y, ax: a.x, ay: a.y, moved: false }
+        return
+      }
       this.toolDown(p.x, p.y)
     })
     on(overlay, 'pointermove', (e) => {
       const p = rel(e)
+      if (aiming(e)) {
+        const g = this.aimTouch
+        if (!g || g.id !== e.pointerId) return
+        const dx = p.x - g.fx
+        const dy = p.y - g.fy
+        if (!g.moved && Math.hypot(dx, dy) < 8) return
+        g.moved = true
+        this.moveAim(g.ax + dx, g.ay + dy)
+        return
+      }
       this.toolMove(p.x, p.y, e.pointerType === 'mouse')
     })
     on(overlay, 'pointerup', (e) => {
       const p = rel(e)
+      if (aiming(e)) {
+        const g = this.aimTouch
+        if (!g || g.id !== e.pointerId) return
+        this.aimTouch = null
+        // касание без протяжки — точка под пальцем; протянули — там, где прицел
+        if (!g.moved) this.moveAim(p.x, p.y)
+        else learn('touch-aim')
+        const a = this.aim
+        if (a) {
+          this.toolDown(a.x, a.y)
+          this.toolUp(a.x, a.y)
+        }
+        // фигура готова (инструмент вернулся к курсору) — прицел больше не нужен
+        if (app.tool === 'cursor') this.clearAim()
+        return
+      }
       this.toolUp(p.x, p.y)
     })
-    on(overlay, 'pointercancel', () => this.cancelDraft())
+    on(overlay, 'pointercancel', (e) => {
+      if (this.aimTouch?.id === e.pointerId) this.aimTouch = null
+      else this.cancelDraft()
+    })
     on(overlay, 'pointerleave', () => this.host.chart.clearCrosshairPosition())
 
     // обычный режим: выбор и перетаскивание готовых рисунков.
@@ -686,6 +731,32 @@ export class DrawingsLayer {
     return s ? { s, y: y - this.paneTop(s.pane) } : this.surfaceAt(x, y)
   }
 
+  /** Прицел на сенсорном экране: перекрестие встаёт в (x, y), начатая фигура тянется за ним */
+  private moveAim(x: number, y: number) {
+    const el = this.host.el
+    const a = { x: Math.min(Math.max(x, 0), this.host.chart.paneSize(0).width - 1), y: Math.min(Math.max(y, 0), el.clientHeight - 1) }
+    this.aim = a
+    // как движение мыши: перекрестие с магнитом, у начатой фигуры — второй конец
+    this.toolMove(a.x, a.y, true)
+    this.redraw()
+  }
+
+  /** Выбрали инструмент на сенсорном экране: прицел сразу в середине графика — его ведут пальцем со стороны */
+  startAim() {
+    const touch = this.coarse || !!window.matchMedia?.('(hover: none)').matches
+    if (!touch || app.tool === 'cursor' || app.tool === 'brush' || this.aim) return
+    const size = this.host.chart.paneSize(0)
+    this.moveAim(size.width / 2, size.height / 2)
+  }
+
+  clearAim() {
+    if (!this.aim && !this.aimTouch) return
+    this.aim = null
+    this.aimTouch = null
+    this.host.chart.clearCrosshairPosition()
+    this.redraw()
+  }
+
   private toolDown(x: number, y: number) {
     const tool = app.tool
     if (tool === 'cursor') return
@@ -824,6 +895,7 @@ export class DrawingsLayer {
   }
 
   cancelDraft() {
+    this.clearAim()
     this.lockScroll(false)
     if (!this.draft && !this.pressing) return
     this.draft = null
@@ -1362,6 +1434,38 @@ export class DrawingsLayer {
 
   // ---------- отрисовка ----------
 
+  /**
+   * Прицел пальца: перекрестие с кружком. Своё, а не только перекрестие библиотеки: оно видно и правее
+   * последней свечи, где библиотека перекрестие не ставит
+   */
+  private drawAim(ctx: CanvasRenderingContext2D, s: Surface, w: number, h: number) {
+    const a = this.aim!
+    const at = this.surfaceAt(a.x, a.y)
+    if (!at || at.s.key !== s.key) return
+    const pt = app.tool === 'brush' ? null : this.toPoint(a.x, at.y, this.snapRadius(app.magnet, app.tool === 'measure'))
+    const p = (pt && this.toScreen(pt, true)) || { x: a.x, y: at.y }
+    const c = this.host.colors()
+    ctx.save()
+    ctx.strokeStyle = c.accent
+    ctx.lineWidth = 1
+    ctx.setLineDash([4, 4])
+    ctx.beginPath()
+    ctx.moveTo(0, Math.round(p.y) + 0.5)
+    ctx.lineTo(w, Math.round(p.y) + 0.5)
+    ctx.moveTo(Math.round(p.x) + 0.5, 0)
+    ctx.lineTo(Math.round(p.x) + 0.5, h)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = c.accent
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
   /** Отрисовка рисунков поверхности key в её панели (w×h) */
   private render(key: string, ctx: CanvasRenderingContext2D, w: number, h: number) {
     const s = key ? this.host.indSurfaces().find((x) => x.key === key) : this.mainSurface()
@@ -1388,6 +1492,7 @@ export class DrawingsLayer {
     }
     if (this.draft && this.onSurface(this.draft, s)) this.drawOne(ctx, this.draft, w, h, false, true)
     if (this.measure && this.onSurface(this.measure, s)) this.drawOne(ctx, this.measure, w, h, false, false)
+    if (this.aim) this.drawAim(ctx, s, w, h)
     ctx.restore()
     if (!owner) return
     const prev = this.anchor.value

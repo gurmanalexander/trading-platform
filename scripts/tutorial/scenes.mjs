@@ -1295,6 +1295,16 @@ export async function phone(d) {
       await tap('.pane-tabs .all')
     },
   )
+  // новое после записи: рисование прицелом на сенсорном экране — показать при следующей записи
+  await d.say(
+    ru(
+      'Рисовать пальцем удобно прицелом: выберите инструмент, и в середине графика появится перекрестие. Ведите пальцем в любом месте — прицел движется следом, отпустили — точка встала. Короткое касание ставит точку прямо под пальцем.',
+      'Drawing with a finger uses a crosshair: pick a tool and it appears in the middle of the chart. Slide your finger anywhere and the crosshair follows; lift it and the point is placed. A quick tap places the point right under your finger.',
+    ),
+    async () => {
+      await d.sleep(800)
+    },
+  )
   await d.say(
     ru(
       'Под графиком — полоса с соседними монетами списка: стрелки или свайп листают их, не уходя с графика.',

@@ -84,7 +84,10 @@ try {
       const c = chartAt(0)
       const r = c.chart.priceScale('right', 0).getVisibleRange()
       const last = c.bars.at(-1)?.close
-      return { ok: last >= r.from && last <= r.to, from: r.from, to: r.to, last }
+      // перетаскивание само сдвигает цену на несколько десятков пикселей: цена может уйти за край экрана.
+      // Ловим другое — шкалу у цен прошлой монеты: тогда текущая цена дальше высоты окна
+      const h = r.to - r.from
+      return { ok: last >= r.from - h && last <= r.to + h, from: r.from, to: r.to, last }
     })
   const drag = async (dx, dy) => {
     await page.mouse.move(600, 400)

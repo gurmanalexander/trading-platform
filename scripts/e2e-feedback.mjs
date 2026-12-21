@@ -228,13 +228,14 @@ try {
   check(sym === 'SOLUSDT' && (await page.locator('.pop').count()) === 0, 'щелчок по окну открывает монету и закрывает окно', sym)
 
   // ---------- испорченный запомненный вид (цены 10^85 от старой ошибки лог-шкалы) ----------
+  await page.waitForFunction(async () => (await import('/src/chart/registry.ts')).chartAt(0)?.bars.length > 60, null, { timeout: 30000 })
   await ev(async () => {
     const { app, setSymbol } = await import('/src/stores/app.ts')
     const { setView, viewKey } = await import('/src/stores/views.ts')
     const c = (await import('/src/chart/registry.ts')).chartAt(0)
     app.view.coinView = true
     app.panes[0].scale = 'log'
-    setView(viewKey('binance:futures:ETHUSDT', c.tf.id), { spacing: 8, realtime: false, offset: -40, center: c.bars.at(-50).time, price: { from: 9.16e85, to: 1.2e86 }, at: Date.now() })
+    setView(viewKey('binance:futures:ETHUSDT', c.tf.id), { spacing: 8, realtime: false, offset: -40, center: c.bars[Math.max(0, c.bars.length - 50)]?.time ?? Math.floor(Date.now() / 1000) - 3600 * 10, price: { from: 9.16e85, to: 1.2e86 }, at: Date.now() })
     setSymbol({ exchange: 'binance', market: 'futures', symbol: 'ETHUSDT' })
   })
   await sleep(3000)
@@ -266,6 +267,78 @@ try {
   check(colors.bg !== 'rgb(255, 255, 255)' && colors.chart === 'rgb(255, 255, 255)', 'белый фон графика не красит поля ввода', JSON.stringify(colors))
   check(colors.legend === 'rgb(19, 23, 34)', 'легенда на белом фоне — тёмным текстом', colors.legend)
   await page.screenshot({ path: '/tmp/claude-0/s/237242993266/scratchpad/e2e-white.png' })
+
+  // ---------- рисование пальцем: прицел, а не точка под пальцем ----------
+  const tctx = await browser.newContext({ viewport: { width: 1100, height: 800 }, hasTouch: true })
+  await routeMarket(tctx)
+  await tctx.addInitScript(fakeStreams)
+  await tctx.addInitScript(() => {
+    localStorage.setItem('tvx:onboarded', '1')
+    localStorage.setItem('tvx:lang', 'ru')
+  })
+  const tp = await tctx.newPage()
+  tp.on('pageerror', (e) => {
+    console.log('pageerror (палец):', e.message)
+    failed++
+  })
+  await tp.goto(site)
+  await tp.waitForFunction(async () => (await import('/src/chart/registry.ts')).chartAt(0)?.bars.length > 0, null, { timeout: 30000 })
+  await tp.evaluate(async () => {
+    const { app, setLayout } = await import('/src/stores/app.ts')
+    setLayout({ dir: 'cols', groups: [1] })
+    app.panes[0].symbol = { exchange: 'binance', market: 'futures', symbol: 'ETHUSDT' }
+  })
+  await sleep(2500)
+  const cdp = await tctx.newCDPSession(tp)
+  const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const swipe = async (x1, y1, x2, y2) => {
+    await touch('touchStart', x1, y1)
+    for (let i = 1; i <= 12; i++) await touch('touchMove', x1 + ((x2 - x1) * i) / 12, y1 + ((y2 - y1) * i) / 12)
+    await touch('touchEnd')
+    await sleep(300)
+  }
+  const tb = await tp.locator('.pane').first().boundingBox()
+  const tkey = 'binance:futures:ETHUSDT'
+  const tlist = () => tp.evaluate(async (key) => JSON.parse(JSON.stringify((await import('/src/stores/drawings.ts')).drawings[key] ?? [])), tkey)
+  // палец побывал на графике — терминал знает, что экран сенсорный
+  await touch('touchStart', tb.x + 200, tb.y + 200)
+  await touch('touchEnd')
+  await tp.evaluate(async () => {
+    ;(await import('/src/stores/app.ts')).app.tool = 'trend'
+  })
+  await sleep(300)
+  const n1 = (await tlist()).length
+  // положили палец и повели — пока ничего не нарисовано
+  await touch('touchStart', tb.x + 150, tb.y + 300)
+  for (let i = 1; i <= 6; i++) await touch('touchMove', tb.x + 150 + 10 * i, tb.y + 300 - 5 * i)
+  await sleep(200)
+  check((await tlist()).length === n1, 'палец на графике ещё ничего не рисует, а ведёт прицел')
+  const aimShot = '/tmp/claude-0/s/237242993266/scratchpad/e2e-aim.png'
+  await tp.screenshot({ path: aimShot })
+  await touch('touchEnd')
+  await sleep(300)
+  // вторая точка — протяжкой в любом месте экрана
+  await swipe(tb.x + 600, tb.y + 500, tb.x + 700, tb.y + 400)
+  const tds = await tlist()
+  const tr = tds.at(-1)
+  const sx = (t) => tp.evaluate(async (t) => (await import('/src/chart/registry.ts')).chartAt(0).chart.timeScale().timeToCoordinate(t), t)
+  const x0 = tr ? await sx(tr.pts[0].t) : null
+  const x1 = tr ? await sx(tr.pts[1].t) : null
+  // прицел начинался в середине графика и сдвинулся на +60, потом ещё на +100: точки — не под пальцем
+  check(tds.length === n1 + 1 && tr.type === 'trend' && x0 != null && x1 > x0 + 60, 'линия поставлена прицелом: две протяжки, точки — где был прицел', JSON.stringify({ x0, x1, n: tds.length }))
+  check(x0 != null && Math.abs(x0 - (tb.width - 60) / 2 - 60) < 80, 'первая точка — от середины графика, а не под пальцем', String(x0))
+  // касание без протяжки ставит точку прямо под пальцем
+  await tp.evaluate(async () => {
+    ;(await import('/src/stores/app.ts')).app.tool = 'hline'
+  })
+  await sleep(200)
+  await touch('touchStart', tb.x + 300, tb.y + 250)
+  await touch('touchEnd')
+  await sleep(300)
+  const hl = (await tlist()).at(-1)
+  const hy = await tp.evaluate(async (p) => (await import('/src/chart/registry.ts')).chartAt(0).main.priceToCoordinate(p), hl.pts[0].p)
+  check(hl.type === 'hline' && Math.abs(hy - 250) < 30, 'касание без протяжки ставит линию под пальцем', String(hy))
+  await tctx.close()
 } catch (e) {
   console.log('✗', e.message)
   failed++
