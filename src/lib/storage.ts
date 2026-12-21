@@ -1,9 +1,11 @@
 import { watch, type WatchSource } from 'vue'
-import { embedded } from './embed'
+import { embedded, isolated } from './embed'
 
 const PREFIX = 'tvx:'
 
 export function load<T>(key: string, fallback: T): T {
+  // витрина на чужой странице начинает с чистого листа: рабочее место пользователя ей не видно
+  if (isolated) return fallback
   try {
     const raw = localStorage.getItem(PREFIX + key)
     return raw == null ? fallback : (JSON.parse(raw) as T)

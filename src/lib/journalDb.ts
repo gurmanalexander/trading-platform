@@ -1,4 +1,5 @@
 import type { Account, Trade } from '../../journal/src/core/types'
+import { isolated } from './embed'
 
 /**
  * Сделки настоящих счетов из базы журнала сделок (IndexedDB «tvx-journal») — только чтение.
@@ -38,6 +39,8 @@ function get<T>(db: IDBDatabase, key: string): Promise<T | undefined> {
 }
 
 export async function readJournal(): Promise<{ accounts: JournalAccount[]; trades: Record<string, Trade[]> }> {
+  // витрина на чужой странице не открывает журнал пользователя (и не создаёт его базу)
+  if (isolated) return { accounts: [], trades: {} }
   const db = await open()
   if (!db) return { accounts: [], trades: {} }
   try {

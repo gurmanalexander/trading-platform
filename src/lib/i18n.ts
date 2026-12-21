@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue'
+import { embedded, embedLang, isolated } from './embed'
 
 /**
  * Язык интерфейса: русский (основной) и английский.
@@ -31,6 +32,9 @@ export function detectLang(languages: readonly string[] = typeof navigator !== '
 }
 
 function initialLang(): Lang {
+  // встроившая терминал страница сама говорит, на каком она языке
+  if (embedLang === 'ru' || embedLang === 'en') return embedLang
+  if (isolated) return detectLang()
   try {
     const saved = localStorage.getItem(KEY)
     if (saved === 'ru' || saved === 'en') return saved
@@ -46,10 +50,13 @@ export const i18n = reactive({ lang: initialLang() })
 
 if (typeof window !== 'undefined') {
   const apply = (lang: Lang) => {
-    try {
-      localStorage.setItem(KEY, lang)
-    } catch {
-      /* без сохранения */
+    // встроенное окно язык пользователя не запоминает и не меняет
+    if (!embedded) {
+      try {
+        localStorage.setItem(KEY, lang)
+      } catch {
+        /* без сохранения */
+      }
     }
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang
