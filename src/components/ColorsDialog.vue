@@ -8,10 +8,11 @@ import { t } from '../lib/i18n'
 const ROWS: { key: ColorKey; label: string; hint: string }[] = [
   { key: 'up', label: 'Растущие свечи', hint: 'Растущие свечи и бары. Цифры, позиции и линейка остаются стандартными зелёными' },
   { key: 'down', label: 'Падающие свечи', hint: 'Падающие свечи и бары. Цифры, позиции и линейка остаются стандартными красными' },
-  { key: 'bg', label: 'Фон', hint: 'Фон графиков и приложения' },
+  { key: 'bg', label: 'Фон', hint: 'Фон графиков; окна и поля ввода берут его, только если он в тон теме' },
   { key: 'grid', label: 'Сетка', hint: 'Линии сетки на графике' },
   { key: 'text', label: 'Текст шкал', hint: 'Цены и время на шкалах графика' },
   { key: 'accent', label: 'Акцент', hint: 'Выделение, кнопки, линейный график' },
+  { key: 'alert', label: 'Оповещения', hint: 'Линии оповещений на графике и их цена на шкале' },
 ]
 
 const value = (key: ColorKey) => app.colors[theme.value][key] ?? defaultColor(theme.value, key)

@@ -199,9 +199,21 @@ describe('ход сделки', () => {
 
   it('объём позиции: на стопе теряется заданный процент депозита', () => {
     // депозит 1000 $, риск 1% = 10 $, до стопа 5 $ — 2 монеты по 100 $
-    expect(positionSize(pos('long', 100, 120, 95), 1000, 1)).toEqual({ qty: 2, notional: 200, risk: 10 })
-    expect(positionSize(pos('short', 100, 80, 105), 1000, 1)?.qty).toBe(2)
-    expect(positionSize(pos('long', 100, 120, 95), 0, 1)).toBeNull()
+    expect(positionSize(pos('long', 100, 120, 95), { deposit: 1000, pct: 1 })).toEqual({ qty: 2, notional: 200, risk: 10 })
+    expect(positionSize(pos('short', 100, 80, 105), { deposit: 1000, pct: 1 })?.qty).toBe(2)
+    expect(positionSize(pos('long', 100, 120, 95), { deposit: 0, pct: 1 })).toBeNull()
+  })
+
+  it('объём позиции: риск суммой и свой риск у позиции', () => {
+    // риск 25 $ без депозита: до стопа 5 $ — 5 монет
+    expect(positionSize(pos('long', 100, 120, 95), { deposit: 0, pct: 1, usd: 25 })?.qty).toBe(5)
+    const own = { ...pos('long', 100, 120, 95), risk: { deposit: 5000 } }
+    // свой депозит 5000 $, риск 1% из настроек = 50 $ — 10 монет
+    expect(positionSize(own, { deposit: 1000, pct: 1 })?.qty).toBe(10)
+    // своя сумма риска важнее процента из настроек
+    expect(positionSize({ ...own, risk: { usd: 15 } }, { deposit: 1000, pct: 1 })?.qty).toBe(3)
+    // usd: 0 у позиции — снова процент, даже если в настройках риск суммой
+    expect(positionSize({ ...own, risk: { usd: 0, pct: 2 } }, { deposit: 1000, pct: 1, usd: 40 })?.qty).toBe(4)
   })
 
   it('формат результата', () => {

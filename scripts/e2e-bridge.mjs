@@ -338,6 +338,46 @@ try {
     await browser2.close()
   }
 
+  // ---------- демо-торговля: отдельный счёт с пометкой ----------
+  // У учебной биржи адреса демо-торговли те же, что у основного счёта (как и у сервера сбора).
+  // Права ключа демо-счёта мост не проверяет — ключ с правом торговли здесь принимается.
+
+  const opt2 = await ctx.newPage()
+  await opt2.goto(`chrome-extension://${extId}/options.html`)
+  await opt2.waitForSelector('form.form')
+  const acctsBefore = await opt2.locator('.acct').count()
+  await opt2.click('.seg-btn:has-text("Демо-торговля")')
+  await opt2.click('.seg-btn:has-text("Binance")')
+  const demoSteps = (await opt2.textContent('.steps')) ?? ''
+  check('для демо-торговли показаны свои шаги', /demo\.binance\.com/.test(demoSteps), demoSteps.slice(0, 60))
+  await opt2.fill('.row:has-text("API Key") input', 'mock-binance-trade')
+  await opt2.fill('.row:has-text("API Secret") input', 'mock-secret')
+  await opt2.click('button.submit')
+  await opt2.waitForFunction(() => !document.querySelector('button.submit')?.disabled)
+  const demoRow = opt2.locator('.acct', { has: opt2.locator('.tag', { hasText: 'демо-торговля' }) })
+  check('демо-счёт добавлен отдельным счётом с пометкой', (await opt2.locator('.acct').count()) === acctsBefore + 1 && (await demoRow.count()) === 1, await opt2.textContent('.err').catch(() => ''))
+  check('название демо-счёта по умолчанию — с пометкой', (await demoRow.locator('input.name').inputValue()) === 'Binance · демо')
+  const demoLoaded = await demoRow
+    .locator('.st', { hasText: 'обновлено' })
+    .waitFor({ timeout: 120_000 })
+    .then(() => true, () => false)
+  check('мост загрузил историю демо-счёта', demoLoaded, (await demoRow.locator('.st').textContent()) ?? '')
+  if (shots) await opt2.screenshot({ path: join(shots, 'bridge-demo.png'), fullPage: true })
+
+  const jp = await ctx.newPage()
+  jp.on('pageerror', (e) => errors.push(e.message))
+  jp.on('console', (m) => m.type() === 'error' && !/WebSocket connection/.test(m.text()) && errors.push(m.text()))
+  await jp.goto(SITE)
+  await jp.waitForSelector('.bd-grid .wc', { timeout: 30_000 })
+  await jp.click('.tabs .tab:has-text("Счета")')
+  const jDemo = jp.locator('.acct-row', { has: jp.locator('.tag', { hasText: 'демо-торговля' }) })
+  await jDemo.locator('.acct-sub', { hasText: /[1-9]\d* сдел/ }).waitFor({ timeout: 30_000 }).catch(() => {})
+  const jDemoText = ((await jDemo.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ')
+  check('журнал показывает демо-счёт отдельно, с пометкой и сделками', (await jDemo.count()) === 1 && /[1-9]\d* сдел/.test(jDemoText), jDemoText.slice(0, 90))
+  await jp.click('.tabs .tab:nth-child(1)')
+  check('в отборе счетов демо-счёт помечен', (await jp.locator('.achip', { hasText: 'демо' }).count()) === 1)
+  if (shots) await jp.screenshot({ path: join(shots, 'journal-demo.png') })
+
   check('ошибок в консоли журнала нет', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally {
   await ctx.close()

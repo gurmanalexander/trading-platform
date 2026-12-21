@@ -1,0 +1,254 @@
+// Сквозная проверка правок по отзывам (настоящие свечи — через официальный адрес рыночных данных Binance):
+//   node scripts/e2e-feedback.mjs
+// - логарифмическая шкала: нажатие и перетаскивание по графику не уносят цену к 10^цена;
+// - перемещение горизонтальной линии отменяется Ctrl+Z;
+// - рисунок «только в этом окне» не виден в другом окне с той же монетой;
+// - подпись линии справа, у шкалы цены;
+// - стрелка рисуется двумя щелчками;
+// - объём позиции по риску в $ у самой позиции;
+// - сработавшее оповещение — окно справа внизу, которое не исчезает само и открывает монету щелчком;
+// - свой светлый фон в тёмной теме не перекрашивает поля ввода.
+import { spawn, spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+  const r = spawnSync(process.execPath, ['--no-warnings', ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } })
+  process.exit(r.status ?? 1)
+}
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const { routeMarket, fakeStreams } = await import('./tutorial/market.mjs')
+const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
+let failed = 0
+const check = (ok, what, extra = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${what}${ok || !extra ? '' : ' — ' + extra}`)
+  if (!ok) failed++
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const freePort = () =>
+  new Promise((r) => {
+    const s = createServer()
+    s.listen(0, '127.0.0.1', () => {
+      const p = s.address().port
+      s.close(() => r(p))
+    })
+  })
+
+const port = await freePort()
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', 'localhost'], { cwd: root, stdio: 'ignore' })
+const site = `http://localhost:${port}/`
+let browser
+try {
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(site).then((r) => r.ok).catch(() => false)) break
+    await sleep(200)
+  }
+  browser = await chromium.launch()
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 } })
+  await routeMarket(ctx)
+  await ctx.addInitScript(fakeStreams)
+  await ctx.addInitScript(() => {
+    localStorage.setItem('tvx:onboarded', '1')
+    localStorage.setItem('tvx:lang', 'ru')
+  })
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => {
+    console.log('pageerror:', e.message)
+    failed++
+  })
+  await page.goto(site)
+  await page.waitForFunction(async () => (await import('/src/chart/registry.ts')).chartAt(0)?.bars.length > 0, null, { timeout: 30000 })
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  await ev(async () => {
+    const { app, setLayout } = await import('/src/stores/app.ts')
+    setLayout({ dir: 'cols', groups: [1] })
+    app.panes[0].tf = '1h'
+    app.panes[0].symbol = { exchange: 'binance', market: 'futures', symbol: 'ETHUSDT' }
+  })
+  await sleep(2500)
+  const box = await page.locator('.pane').first().boundingBox()
+  const cx = box.x + box.width * 0.45
+  const cy = box.y + box.height * 0.45
+
+  // ---------- логарифмическая шкала ----------
+  const scale = () =>
+    ev(async () => {
+      const c = (await import('/src/chart/registry.ts')).chartAt(0)
+      const r = c.chart.priceScale('right', 0).getVisibleRange()
+      const last = c.bars.at(-1)?.close
+      return { from: r.from, to: r.to, last }
+    })
+  await page.click('.pane-tools .chip:has-text("лог")')
+  await sleep(800)
+  const before = await scale()
+  check(before.last >= before.from && before.last <= before.to, 'лог: цена на экране', JSON.stringify(before))
+  await page.mouse.click(cx, cy)
+  await sleep(400)
+  let after = await scale()
+  check(after.to < before.last * 10 && after.from > 0 && Math.abs(after.to - before.to) / before.to < 0.05, 'лог: щелчок по графику не уносит шкалу', JSON.stringify(after))
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(cx - 15 * i, cy + 4 * i)
+  await page.mouse.up()
+  await sleep(500)
+  after = await scale()
+  check(after.to < before.last * 3 && after.from > before.last / 3, 'лог: перетаскивание двигает цену, а не уносит к 10^цена', JSON.stringify(after))
+  await page.mouse.move(box.x + box.width - 30, cy)
+  await page.mouse.wheel(0, 200)
+  await sleep(400)
+  after = await scale()
+  check(after.to < before.last * 10 && after.from > 0, 'лог: колесо над шкалой сжимает разумно', JSON.stringify(after))
+  await page.click('.pane-tools .chip:has-text("лог")')
+  await page.click('.pane-tools .chip:has-text("авто")')
+  await sleep(600)
+
+  // ---------- линия: перемещение отменяется Ctrl+Z ----------
+  const key = 'binance:futures:ETHUSDT'
+  const list = () => ev(async (key) => JSON.parse(JSON.stringify((await import('/src/stores/drawings.ts')).drawings[key] ?? [])), key)
+  const lastPrice = (await scale()).last
+  const priceY = (p) => ev(async (p) => (await import('/src/chart/registry.ts')).chartAt(0).main.priceToCoordinate(p), p)
+  await ev(async (p) => {
+    const c = (await import('/src/chart/registry.ts')).chartAt(0)
+    c.draw.addHLine(+p.toFixed(2))
+  }, lastPrice)
+  await sleep(400)
+  let ds = await list()
+  const line = ds.at(-1)
+  const y0 = box.y + (await priceY(line.pts[0].p))
+  await page.mouse.move(cx, y0)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(cx, y0 + 10 * i)
+  await page.mouse.up()
+  await sleep(300)
+  ds = await list()
+  const moved = ds.find((d) => d.id === line.id).pts[0].p
+  check(moved !== line.pts[0].p, 'линию перетащили', `${line.pts[0].p} → ${moved}`)
+  await page.keyboard.press('Control+z')
+  await sleep(300)
+  ds = await list()
+  check(ds.find((d) => d.id === line.id)?.pts[0].p === line.pts[0].p, 'Ctrl+Z возвращает линию на место', JSON.stringify(ds.find((d) => d.id === line.id)?.pts))
+  await page.keyboard.press('Control+y')
+  await sleep(300)
+  ds = await list()
+  check(ds.find((d) => d.id === line.id)?.pts[0].p === moved, 'Ctrl+Y снова сдвигает')
+
+  // ---------- подпись линии справа ----------
+  await ev(async ({ key, id }) => {
+    const { drawings, selection } = await import('/src/stores/drawings.ts')
+    drawings[key].find((d) => d.id === id).text = 'уровень'
+    selection.value = { pane: 0, id }
+  }, { key, id: line.id })
+  await sleep(400)
+  await page.click('[data-test=align-right]')
+  await sleep(300)
+  ds = await list()
+  check(ds.find((d) => d.id === line.id)?.align === 'right', 'подпись линии — справа, у шкалы')
+  const prefs = await ev(async () => (await import('/src/stores/drawings.ts')).drawPrefs.align)
+  check(prefs === 'right', 'выбор запомнен для новых линий')
+
+  // ---------- только в этом окне ----------
+  await page.click('.dbar .vis-btn')
+  await sleep(300)
+  await page.click('[data-test=sync-local]')
+  await sleep(300)
+  ds = await list()
+  check(ds.find((d) => d.id === line.id)?.win === 0, 'рисунок отмечен «только в этом окне»')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await ev(async () => {
+    const { app, setLayout } = await import('/src/stores/app.ts')
+    setLayout({ dir: 'cols', groups: [1, 1] })
+    app.panes[1].symbol = { ...app.panes[0].symbol }
+    app.panes[1].tf = '4h'
+  })
+  await sleep(3000)
+  const vis = await ev(async (id) => {
+    const r = await import('/src/chart/registry.ts')
+    const shown = (i) => r.chartAt(i).draw.shown(r.chartAt(i).draw.list.find((d) => d.id === id))
+    return [shown(0), shown(1)]
+  }, line.id)
+  check(vis[0] && !vis[1], 'в другом окне с той же монетой рисунка нет', JSON.stringify(vis))
+  await ev(async () => {
+    const { setLayout } = await import('/src/stores/app.ts')
+    setLayout({ dir: 'cols', groups: [1] })
+  })
+  await sleep(1500)
+
+  // ---------- стрелка ----------
+  const n0 = (await list()).length
+  await page.click('[title="Стрелка"]')
+  await page.mouse.click(cx - 100, cy + 60)
+  await page.mouse.click(cx + 40, cy - 40)
+  await sleep(400)
+  ds = await list()
+  check(ds.length === n0 + 1 && ds.at(-1).type === 'arrow' && ds.at(-1).pts.length === 2, 'стрелка рисуется двумя щелчками', JSON.stringify(ds.at(-1)))
+  // новые рисунки — тоже «только в этом окне», как выбрали последним
+  check(ds.at(-1).win === 0, 'выбор «только в этом окне» перешёл на новый рисунок')
+  await page.keyboard.press('Escape')
+
+  // ---------- объём по риску у позиции ----------
+  await ev(async () => {
+    const { app } = await import('/src/stores/app.ts')
+    app.risk = { deposit: 1000, pct: 1, usd: 0 }
+  })
+  await page.click('[title="Длинная позиция"]')
+  await page.mouse.click(cx, cy)
+  await sleep(500)
+  await page.click('[data-test=pos-risk]')
+  await sleep(300)
+  await page.click('[data-test=pos-risk-usd]')
+  await page.fill('[data-test=pos-risk-value]', '25')
+  await page.locator('[data-test=pos-risk-value]').press('Enter')
+  await page.locator('[data-test=pos-risk-value]').evaluate((el) => el.dispatchEvent(new Event('change')))
+  await sleep(300)
+  ds = await list()
+  const pos = ds.find((d) => d.type === 'long')
+  const sizeTxt = await page.locator('[data-test=pos-risk]').textContent()
+  check(pos?.risk?.usd === 25 && /25/.test(sizeTxt), 'у позиции свой риск 25 $', `${JSON.stringify(pos?.risk)} · ${sizeTxt}`)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  // ---------- оповещение: окно справа внизу ----------
+  await ev(async () => {
+    const { alertPops } = await import('/src/stores/alerts.ts')
+    alertPops.push({ id: 999, alertId: 'x', ref: { exchange: 'binance', market: 'futures', symbol: 'SOLUSDT' }, title: 'Пробой', text: 'SOLUSDT: цена поднялась до 200', at: Date.now() })
+  })
+  await sleep(500)
+  const pb = await page.locator('.pop').first().boundingBox()
+  check(!!pb && pb.x + pb.width > 1300 && pb.y + pb.height > 750, 'окно оповещения — справа внизу', JSON.stringify(pb))
+  await sleep(4500)
+  check((await page.locator('.pop').count()) === 1, 'окно не исчезает само')
+  await page.screenshot({ path: '/tmp/claude-0/s/237242993266/scratchpad/e2e-pop.png' })
+  await page.click('.pop-main')
+  await sleep(800)
+  const sym = await ev(async () => (await import('/src/stores/app.ts')).app.panes[0].symbol.symbol)
+  check(sym === 'SOLUSDT' && (await page.locator('.pop').count()) === 0, 'щелчок по окну открывает монету и закрывает окно', sym)
+
+  // ---------- свой светлый фон в тёмной теме ----------
+  await ev(async () => {
+    const { app } = await import('/src/stores/app.ts')
+    app.themePref = 'dark'
+    app.colors.dark.bg = '#ffffff'
+    app.viewOpen = true
+  })
+  await sleep(600)
+  const colors = await page.evaluate(() => {
+    const f = document.querySelector('.vd .field')
+    const cs = getComputedStyle(f)
+    return { bg: cs.backgroundColor, fg: cs.color, chart: getComputedStyle(document.querySelector('.pane')).backgroundColor, legend: getComputedStyle(document.querySelector('.legend-atr')).color }
+  })
+  check(colors.bg !== 'rgb(255, 255, 255)' && colors.chart === 'rgb(255, 255, 255)', 'белый фон графика не красит поля ввода', JSON.stringify(colors))
+  check(colors.legend === 'rgb(19, 23, 34)', 'легенда на белом фоне — тёмным текстом', colors.legend)
+  await page.screenshot({ path: '/tmp/claude-0/s/237242993266/scratchpad/e2e-white.png' })
+} catch (e) {
+  console.log('✗', e.message)
+  failed++
+} finally {
+  await browser?.close()
+  vite.kill()
+}
+console.log(failed ? `\n${failed} ошибок` : '\nвсё в порядке')
+process.exit(failed ? 1 : 0)

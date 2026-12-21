@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error учебная биржа — обычный скрипт без описания типов
 import { MOCK_SECRET, createMock } from '../scripts/mock-exchange-core.mjs'
-import { binance, BINANCE_DEPTH } from '../extension/src/exchanges/binance'
-import { bybit } from '../extension/src/exchanges/bybit'
+import { clientFor } from '../extension/src/config'
+import { binance, BINANCE_DEMO_HOST, BINANCE_DEPTH } from '../extension/src/exchanges/binance'
+import { bybit, BYBIT_DEMO_HOSTS } from '../extension/src/exchanges/bybit'
 import { BridgeError, importSecret, query, signerOf, type Ctx } from '../extension/src/exchanges/http'
 import { KeyRejected, type ExchangeClient } from '../extension/src/exchanges/types'
 import { buildTrades } from '../journal/src/core/positions'
@@ -175,5 +176,69 @@ describe('Bybit: мост против учебной биржи', () => {
     const snap = await bybit(['http://m/bybit']).snapshot(await ctxFor('mock-bybit-read', mock))
     expect(snap.wallet).toBe(4200)
     expect(snap.positions[0]).toMatchObject({ sym: 'SOLUSDT', side: -1, leverage: 10 })
+  })
+})
+
+describe('демо-торговля через мост', () => {
+  /** fetch, который запоминает адреса и отвечает учебной биржей, подменяя начало адреса */
+  function recording(mock: any, map: (url: string) => string = (u) => u) {
+    const urls: string[] = []
+    const fetch = ((url: string, init: RequestInit) => {
+      urls.push(String(url))
+      return mock.fetch(map(String(url)), init)
+    }) as typeof globalThis.fetch
+    return { urls, fetch }
+  }
+
+  it('Binance: демо-счёт ходит на адрес демо-торговли и права ключа не проверяет (как сервер сбора)', async () => {
+    const mock = createMock({ now: () => NOW })
+    const { urls, fetch } = recording(mock, (u) => u.replace('https://demo-fapi.binance.com', 'http://m/binance-f'))
+    const ctx = { ...(await ctxFor('mock-binance-trade', mock)), fetch }
+    const client = clientFor('binance', 'demo')
+    await expect(client.verify(ctx)).resolves.toEqual({})
+    expect(mock.calls['/sapi/v1/account/apiRestrictions'] ?? 0).toBe(0)
+    expect(urls.length).toBeGreaterThan(0)
+    expect(urls.every((u) => u.startsWith(BINANCE_DEMO_HOST + '/fapi/'))).toBe(true)
+    // ключ, которого биржа не знает, не проходит и здесь
+    await expect(client.verify({ ...(await ctxFor('nope', mock)), fetch })).rejects.toMatchObject({ code: 'auth' })
+    // история и состояние счёта грузятся так же, как у основного
+    const { fills } = await pullAll(client, ctx, NOW - 30 * DAY)
+    expect(fills.length).toBeGreaterThan(10)
+    expect((await client.snapshot(ctx)).wallet).toBe(12_500)
+    expect(urls.every((u) => u.startsWith(BINANCE_DEMO_HOST))).toBe(true)
+  })
+
+  it('Binance: основной счёт по-прежнему отклоняет ключ с правом торговли', async () => {
+    const mock = createMock({ now: () => NOW })
+    const client = binance({ futures: 'http://m/binance-f', spot: 'http://m/binance-s' }, { kind: 'live' })
+    await expect(client.verify(await ctxFor('mock-binance-trade', mock))).rejects.toBeInstanceOf(KeyRejected)
+  })
+
+  it('Bybit: демо-счёт ходит на адрес демо-торговли; без сведений о ключе достаточно, что счёт читается', async () => {
+    const mock = createMock({ now: () => NOW })
+    const { urls, fetch } = recording(mock, (u) => u.replace('https://api-demo.bybit.com', 'http://m/bybit'))
+    const client = clientFor('bybit', 'demo')
+    // ключ с правом записи: деньги демо-счёта виртуальные — принимается (у основного — нет)
+    await expect(client.verify({ ...(await ctxFor('mock-bybit-trade', mock)), fetch })).resolves.toBeDefined()
+    await expect(bybit(['http://m/bybit']).verify(await ctxFor('mock-bybit-trade', mock))).rejects.toBeInstanceOf(KeyRejected)
+    expect(urls.every((u) => u.startsWith(BYBIT_DEMO_HOSTS[0] + '/v5/'))).toBe(true)
+    expect(urls.some((u) => u.includes('/v5/position/list'))).toBe(true)
+
+    // демо-биржа не отдаёт сведений о ключе — не беда; а вот неверный ключ — ошибка
+    const noInfo = ((url: string, init: RequestInit) =>
+      String(url).includes('/v5/user/query-api')
+        ? Promise.resolve(new Response(JSON.stringify({ retCode: 10001, retMsg: 'not supported' }), { status: 200 }))
+        : mock.fetch(String(url).replace('https://api-demo.bybit.com', 'http://m/bybit'), init)) as typeof fetch
+    await expect(clientFor('bybit', 'demo').verify({ ...(await ctxFor('mock-bybit-read', mock)), fetch: noInfo })).resolves.toEqual({})
+    await expect(bybit(['http://m/bybit']).verify({ ...(await ctxFor('mock-bybit-read', mock)), fetch: noInfo })).rejects.toMatchObject({ code: 'exchange' })
+    await expect(clientFor('bybit', 'demo').verify({ ...(await ctxFor('nope', mock)), fetch })).rejects.toMatchObject({ code: 'auth' })
+  })
+
+  it('основной счёт ходит на основные адреса', async () => {
+    const mock = createMock({ now: () => NOW })
+    const { urls, fetch } = recording(mock, (u) => u.replace('https://fapi.binance.com', 'http://m/binance-f').replace('https://api.binance.com', 'http://m/binance-s'))
+    await clientFor('binance').verify({ ...(await ctxFor('mock-binance-read', mock)), fetch })
+    expect(urls.some((u) => u.startsWith('https://api.binance.com/sapi/'))).toBe(true)
+    expect(urls.some((u) => u.includes('demo'))).toBe(false)
   })
 })

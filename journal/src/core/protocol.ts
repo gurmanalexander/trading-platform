@@ -52,6 +52,7 @@ export interface PullChunk {
   progress: number
 }
 
+/** Счёт моста. kind: 'demo' — демо-торговля биржи: отдельный счёт со своими сделками, в журнале с пометкой */
 export interface BridgeAccount extends Account {
   /** когда ключ перестанет действовать (Bybit ограничивает срок ключей без привязки к IP) */
   expiresAt?: number

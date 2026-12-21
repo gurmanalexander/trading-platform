@@ -174,6 +174,9 @@ function pickSymbol() {
 
 <style scoped>
 .legend {
+  --text: var(--chart-text);
+  --muted: var(--chart-muted);
+  color: var(--chart-text);
   position: absolute;
   top: 4px;
   left: 6px;
@@ -194,7 +197,7 @@ function pickSymbol() {
   column-gap: 10px;
   width: fit-content;
   max-width: 100%;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: color-mix(in srgb, var(--chart-bg, var(--bg)) 70%, transparent);
   border-radius: 4px;
 }
 .legend-symbol {
@@ -274,7 +277,7 @@ function pickSymbol() {
   column-gap: 10px;
   width: fit-content;
   max-width: 100%;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: color-mix(in srgb, var(--chart-bg, var(--bg)) 70%, transparent);
   border-radius: 4px;
   cursor: help;
 }
@@ -310,7 +313,7 @@ function pickSymbol() {
   display: flex;
   width: fit-content;
   max-width: 100%;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: color-mix(in srgb, var(--chart-bg, var(--bg)) 70%, transparent);
   align-items: center;
   gap: 6px;
   height: 22px;

@@ -1,6 +1,6 @@
 import { buildTrades } from '../../journal/src/core/positions'
 import type { AccountData, AccountStatus, BridgeErrorCode, PullCursor } from '../../journal/src/core/protocol'
-import type { ExchangeId, Fill, Funding, Snapshot, Trade } from '../../journal/src/core/types'
+import type { AccountKind, ExchangeId, Fill, Funding, Snapshot, Trade } from '../../journal/src/core/types'
 import { BridgeError, type Ctx } from './exchanges/http'
 import type { ExchangeClient } from './exchanges/types'
 
@@ -46,9 +46,10 @@ const BACKFILL_SLACK = DAY
 
 export interface HistoryDeps {
   store: HistoryStore
-  client(exchange: ExchangeId): ExchangeClient
+  /** клиент биржи для счёта этого вида (у демо-торговли свои адреса) */
+  client(exchange: ExchangeId, kind?: AccountKind): ExchangeClient
   /** всё для запросов от имени счёта; null — ключа больше нет */
-  contextOf(id: string): Promise<{ exchange: ExchangeId; ctx: Ctx } | null>
+  contextOf(id: string): Promise<{ exchange: ExchangeId; kind?: AccountKind; ctx: Ctx } | null>
   now(): number
 }
 
@@ -76,7 +77,7 @@ export function createHistory({ store, client, contextOf, now }: HistoryDeps) {
     try {
       const acc = await contextOf(id)
       if (!acc) throw new BridgeError('no-account')
-      const api = client(acc.exchange)
+      const api = client(acc.exchange, acc.kind)
       if (!st.cursor) {
         st.startedAt = now()
         // глубже, чем отдаёт биржа, просить незачем: иначе «догрузка» шла бы при каждом обновлении

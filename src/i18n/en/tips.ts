@@ -160,8 +160,8 @@ export default {
     'Add the terminal to the home screen from the browser menu, and it will launch like a regular app, without the address bar.',
 
   'Отменить и вернуть': 'Undo and redo',
-  'Ctrl+Z отменяет последнее действие с рисунками, Ctrl+Y возвращает его. Удалили не тот уровень — он вернётся.':
-    'Ctrl+Z undoes the last action with drawings and Ctrl+Y brings it back. Deleted the wrong level? It comes back.',
+  'Ctrl+Z отменяет последнее действие с рисунками, Ctrl+Y возвращает его. Удалили не тот уровень или сдвинули линию не туда — она вернётся на место.':
+    'Ctrl+Z undoes the last action with drawings and Ctrl+Y brings it back. Deleted the wrong level or moved a line to the wrong place? It goes back.',
   'Инструменты с клавиатуры': 'Tools from the keyboard',
   'Alt+T — линия тренда, Alt+J — горизонтальный луч, Alt+V — вертикальная линия, Alt+F — уровни Фибоначчи, Alt+C — перекрестие, Alt+Shift+R — прямоугольник.':
     'Alt+T is the trend line, Alt+J the horizontal ray, Alt+V the vertical line, Alt+F the Fibonacci levels, Alt+C the cross, and Alt+Shift+R the rectangle.',
@@ -363,4 +363,22 @@ export default {
   'У оповещения есть настройки: условие, срок, сообщение и «Каждый раз» — оно остаётся и срабатывает при каждом пересечении. Откройте их шестерёнкой.': 'An alert has settings: condition, expiration, message and Every time — it stays and fires on every crossing. Open them with the gear.',
   'Журнал тестов': 'Test journal',
   'Кнопка с колбой сохраняет в журнал тестов то, что на экране: раскладку, масштаб, уровни и все видимые позиции. В журнале они — сделки с итогом в R.': 'The flask button saves what is on screen to the test journal: layout, scale, levels and every visible position. In the journal they are trades with a result in R.',
+  'Окно оповещения — щелчком к монете': 'Alert window: click to open the coin',
+  'Сработавшее оповещение висит окном справа внизу, пока его не закроют. Щелчок по окну открывает эту монету на активном графике, крестик просто закрывает.':
+    'A triggered alert stays as a window in the bottom right until you close it. Clicking the window opens that coin on the active chart; the cross just closes it.',
+  'Тише линии оповещений': 'Quieter alert lines',
+  'Значки 🔔 ↻ ⇅ у цены оповещения убираются в «Вид и размер позиции», а цвет линий оповещений меняется в «Своих цветах» — например, на серый.':
+    'The 🔔 ↻ ⇅ icons next to the alert price can be turned off in “View and position size”, and the alert line color can be changed in “Custom colors” — to gray, for example.',
+  'Рисунок только в одном окне': 'A drawing in one window only',
+  'На панели рисунка, в меню видимости, выберите «только в этом окне» — рисунок не появится в других окнах с той же монетой. Выбор запомнится для новых рисунков.':
+    'On the drawing panel, in the visibility menu, choose “this window only” — the drawing will not appear in other windows with the same coin. The choice is remembered for new drawings.',
+  'Подпись линии у шкалы': 'Line label next to the scale',
+  'У горизонтальной линии с подписью на панели рисунка есть кнопки «слева / по центру / справа» — справа подпись стоит у шкалы цены. Выбор запомнится для новых линий.':
+    'A horizontal line with a label has “left / center / right” buttons on the drawing panel — on the right, the label sits next to the price scale. The choice is remembered for new lines.',
+  'Стрелка': 'Arrow',
+  'Инструмент «Стрелка» на панели рисования тянется от одной точки к другой — удобно показать ожидаемое движение цены.':
+    'The Arrow tool on the drawing toolbar goes from one point to another — handy to show the expected price move.',
+  'Объём позиции по риску': 'Position size by risk',
+  'Выберите длинную или короткую позицию и щёлкните по строке объёма на её панели: депозит и риск (в % или сразу в $) можно задать прямо у позиции — количество монет посчитается само.':
+    'Select a long or short position and click the size line on its panel: set the deposit and risk (in % or directly in $) right on the position, and the coin quantity is calculated for you.',
 } satisfies Record<string, string>

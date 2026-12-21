@@ -149,6 +149,12 @@ export function startTips() {
       if (depth !== was || Object.keys(depths).some((id) => id in before && depths[id] !== before[id])) learn('history')
     },
   )
+  // демо-счёт уже подключён — подсказка о нём не нужна
+  watch(
+    () => state.accounts.some((a) => a.kind === 'demo'),
+    (has) => has && learn('demo-account'),
+    { immediate: true },
+  )
   watch(
     () => ui.syncOpen,
     (open) => {

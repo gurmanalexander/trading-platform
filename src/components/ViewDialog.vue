@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import Modal from './Modal.vue'
 import { app, LEGEND_FONTS, SCALE_FONTS } from '../stores/app'
 import { TIMEZONES, tzMenuLabel } from '../lib/timezone'
 import { t } from '../lib/i18n'
+import { learn } from '../stores/tips'
 
 // Вид графиков (крупные шрифты, таймер свечи) и объём позиции из депозита и риска
 /** Целое из поля ввода в пределах 0…max */
@@ -10,6 +12,12 @@ const whole = (e: Event, max: number) => Math.min(max, Math.round(num(e)))
 function num(e: Event): number {
   const v = parseFloat((e.target as HTMLInputElement).value.replace(',', '.').replace(/\s/g, ''))
   return isFinite(v) && v >= 0 ? v : 0
+}
+const riskNow = computed(() => +(app.risk.usd > 0 ? app.risk.usd : (app.risk.deposit * app.risk.pct) / 100).toFixed(2))
+/** риск в $: начинаем с той же суммы, что давал процент */
+function toUsd() {
+  if (app.risk.usd > 0) return
+  app.risk.usd = riskNow.value > 0 ? riskNow.value : 10
 }
 </script>
 
@@ -52,6 +60,11 @@ function num(e: Event): number {
         <span>{{ t('Свой масштаб у каждой монеты') }}<small class="muted">{{ t('выключено — новая монета встаёт в том же масштабе и на том же месте, как в TradingView') }}</small></span>
       </label>
 
+      <label class="vd-row check">
+        <input v-model="app.view.alertIcons" type="checkbox" @change="learn('alert-look')" />
+        <span>{{ t('Значки на линиях оповещений') }}<small class="muted">{{ t('🔔 ↻ ⇅ рядом с ценой на шкале; цвет линий — в «Своих цветах»') }}</small></span>
+      </label>
+
       <div class="vd-title">{{ t('Поля') }}</div>
       <label class="vd-row">
         <span>{{ t('Сверху, %') }}<small class="muted">{{ t('отступ от верхнего края при автомасштабе') }}</small></span>
@@ -72,12 +85,17 @@ function num(e: Event): number {
         <input class="field" inputmode="decimal" :value="app.risk.deposit || ''" :placeholder="t('например, 1000')" @change="app.risk.deposit = num($event)" />
       </label>
       <label class="vd-row">
-        <span>{{ t('Риск на сделку, % депозита') }}<small class="muted">{{ t('столько теряется, если сработает стоп') }}</small></span>
-        <input class="field" inputmode="decimal" :value="app.risk.pct" @change="app.risk.pct = Math.min(100, num($event))" />
+        <span>{{ t('Риск на сделку') }}<small class="muted">{{ t('столько теряется, если сработает стоп: % депозита или сумма') }}</small></span>
+        <input v-if="app.risk.usd > 0" class="field risk" inputmode="decimal" :value="app.risk.usd" @change="app.risk.usd = num($event) || app.risk.usd" />
+        <input v-else class="field risk" inputmode="decimal" :value="app.risk.pct" @change="app.risk.pct = Math.min(100, num($event))" />
+        <div class="unit">
+          <button type="button" class="chip" :class="{ on: !(app.risk.usd > 0) }" @click="app.risk.usd = 0">%</button>
+          <button type="button" class="chip" :class="{ on: app.risk.usd > 0 }" @click="toUsd">$</button>
+        </div>
       </label>
       <p class="muted">
-        {{ t('Объём позиции = депозит × риск % ÷ расстояние до стопа. Он появляется в подписи позиции на графике и в её панели.') }}
-        <template v-if="app.risk.deposit > 0">{{ t('Риск на сделку сейчас — {n} $.', { n: +((app.risk.deposit * app.risk.pct) / 100).toFixed(2) }) }}</template>
+        {{ t('Объём позиции = риск ÷ расстояние до стопа. Он появляется в подписи позиции на графике и в её панели; у позиции можно задать свои депозит и риск.') }}
+        <template v-if="app.risk.usd > 0 || app.risk.deposit > 0">{{ t('Риск на сделку сейчас — {n} $.', { n: riskNow }) }}</template>
       </p>
       <div class="vd-actions">
         <button class="btn primary" @click="app.viewOpen = false">{{ t('Готово') }}</button>
@@ -113,6 +131,14 @@ function num(e: Event): number {
 .vd-row .field {
   width: 130px;
 }
+.vd-row .field.risk {
+  width: 80px;
+}
+.unit {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
 .vd-row .field.num {
   width: 80px;
 }
@@ -127,5 +153,21 @@ p {
   display: flex;
   justify-content: flex-end;
   margin-top: 6px;
+}
+.chip {
+  height: 28px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.chip:hover {
+  color: var(--text);
+}
+.chip.on {
+  color: var(--sel);
+  border-color: var(--sel-border);
+  background: var(--sel-bg);
 }
 </style>

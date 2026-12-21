@@ -30,8 +30,15 @@ export function unpackTrade(acct: string, a: unknown): Trade | null {
   return t
 }
 
-/** Документ счёта: только то, что можно показывать другим устройствам. Ключей в нём нет */
-export const accountDoc = (a: Account) => ({ id: a.id, exchange: a.exchange, label: a.label, hint: a.hint, addedAt: a.addedAt })
+/**
+ * Документ счёта: только то, что можно показывать другим устройствам. Ключей в нём нет. Вид
+ * передаётся, только если счёт не основной: демо-счёт и на телефоне виден как демо
+ */
+export const accountDoc = (a: Account): Account => {
+  const doc: Account = { id: a.id, exchange: a.exchange, label: a.label, hint: a.hint, addedAt: a.addedAt }
+  if (a.kind && a.kind !== 'live') doc.kind = a.kind
+  return doc
+}
 
 /** Сделки счёта, разложенные по недельным документам: «t:счёт:неделя» → упакованные сделки */
 export function weekDocs(acct: string, trades: Trade[]): Map<string, unknown[][]> {

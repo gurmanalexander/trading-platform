@@ -3,7 +3,6 @@ import { symbolKey, type SymbolRef, type Ticker } from '../types'
 import { load, persist } from '../lib/storage'
 import { fmtPrice, precisionOf } from '../lib/format'
 import { onTicker, watchTicker } from './tickers'
-import { toast } from './app'
 import { t } from '../lib/i18n'
 import { learn } from './tips'
 import { addSimAlert, removeSimAlert, setSimFire, sim, simAlerts, simPrice } from './sim'
@@ -247,7 +246,8 @@ if (!embedded)
   }, 30_000)
 
 /** Текст о срабатывании: was — сторона, с которой цена пришла к уровню */
-export function alertText(a: PriceAlert, last: number, was: 'up' | 'down'): string {
+/** withName = false — без названия: в окне оповещения оно стоит заголовком */
+export function alertText(a: PriceAlert, last: number, was: 'up' | 'down', withName = true): string {
   const p = precisionOf(symbolKey(a.ref), a.price)
   const vars = { symbol: a.ref.symbol, price: fmtPrice(a.price, p), last: fmtPrice(last, p) }
   const text =
@@ -258,8 +258,51 @@ export function alertText(a: PriceAlert, last: number, was: 'up' | 'down'): stri
         : was === 'up'
           ? t('{symbol}: цена поднялась до {price} (сейчас {last})', vars)
           : t('{symbol}: цена опустилась до {price} (сейчас {last})', vars)
-  const extra = [a.name, a.message].filter(Boolean).join(' — ')
+  const extra = [withName && a.name, a.message].filter(Boolean).join(' — ')
   return extra ? `${text} · ${extra}` : text
+}
+
+// ---------- всплывающие окна сработавших оповещений ----------
+
+/** Окно сработавшего оповещения справа внизу, как в TradingView: висит, пока его не закроют или не щёлкнут */
+export interface AlertPop {
+  id: number
+  alertId: string
+  ref: SymbolRef
+  title: string
+  text: string
+  at: number
+}
+export const alertPops = reactive<AlertPop[]>([])
+let popId = 1
+/** окон на экране не больше стольких: старые уходят */
+const MAX_POPS = 6
+
+function showPop(a: PriceAlert, title: string, text: string) {
+  // повторяющееся оповещение не плодит окна: новое срабатывание заменяет прежнее
+  const old = alertPops.findIndex((p) => p.alertId === a.id)
+  if (old >= 0) alertPops.splice(old, 1)
+  alertPops.push({ id: popId++, alertId: a.id, ref: { ...a.ref }, title, text, at: Date.now() })
+  if (alertPops.length > MAX_POPS) alertPops.splice(0, alertPops.length - MAX_POPS)
+}
+
+export function closePop(id: number) {
+  const i = alertPops.findIndex((p) => p.id === id)
+  if (i >= 0) alertPops.splice(i, 1)
+}
+
+export function closeAllPops() {
+  alertPops.splice(0)
+}
+
+/** Щелчок по окну: оповещение прочитано, окно закрывается — дальше монету открывает вызывающий */
+export function takePop(id: number): AlertPop | undefined {
+  const p = alertPops.find((x) => x.id === id)
+  if (!p) return
+  const a = alerts.find((x) => x.id === p.alertId)
+  if (a) a.read = true
+  closePop(id)
+  return p
 }
 
 function fire(a: PriceAlert, last: number, was: 'up' | 'down') {
@@ -270,7 +313,7 @@ function fire(a: PriceAlert, last: number, was: 'up' | 'down') {
   a.read = false
   const text = alertText(a, last, was)
   const title = a.name || t('Оповещение о цене')
-  toast(text, 'alert', 15000)
+  showPop(a, title, alertText(a, last, was, false))
   if (a.sound !== false) beep()
   navigator.vibrate?.([200, 100, 200])
   if (notifySupported && Notification.permission === 'granted') {

@@ -1,7 +1,7 @@
 import { cleanServerUrl } from '../../../src/lib/notify'
 import { load, save } from '../../../src/lib/storage'
 import type { BridgeErrorCode } from '../core/protocol'
-import type { ExchangeId, Fill, Funding, Snapshot } from '../core/types'
+import type { AccountKind, ExchangeId, Fill, Funding, Snapshot } from '../core/types'
 
 /**
  * Обмен со сборщиком сделок на сервере (server/alerts, journal_api.go) — платной заменой расширению:
@@ -13,8 +13,7 @@ import type { ExchangeId, Fill, Funding, Snapshot } from '../core/types'
  * в сеть; обратно сервер его не отдаёт ни одним запросом.
  */
 
-/** Вид счёта: основной, демо или счёт ведущего трейдера в копитрейдинге */
-export type AccountKind = 'live' | 'demo' | 'copy'
+export type { AccountKind }
 
 export interface ServerInfo {
   on: boolean

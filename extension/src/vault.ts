@@ -1,5 +1,5 @@
 import type { BridgeAccount } from '../../journal/src/core/protocol'
-import type { ExchangeId } from '../../journal/src/core/types'
+import type { AccountKind, ExchangeId } from '../../journal/src/core/types'
 import { tx as dbTx } from './db'
 import { importSecret, signerOf, type Ctx } from './exchanges/http'
 
@@ -20,8 +20,9 @@ interface Stored extends BridgeAccount {
 const STORE = 'accounts'
 const tx = <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) => dbTx<T>([STORE], mode, (t) => run(t.objectStore(STORE))) as Promise<T>
 
-const publicView = ({ id, exchange, label, hint, addedAt, expiresAt }: Stored): BridgeAccount => {
+const publicView = ({ id, exchange, label, hint, addedAt, expiresAt, kind }: Stored): BridgeAccount => {
   const a: BridgeAccount = { id, exchange, label, hint, addedAt }
+  if (kind && kind !== 'live') a.kind = kind
   if (expiresAt) a.expiresAt = expiresAt
   return a
 }
@@ -33,9 +34,9 @@ export async function listAccounts(): Promise<BridgeAccount[]> {
 }
 
 /** Всё для запросов от имени счёта; null — такого счёта нет */
-export async function contextOf(id: string): Promise<{ exchange: ExchangeId; ctx: Ctx } | null> {
+export async function contextOf(id: string): Promise<{ exchange: ExchangeId; kind?: AccountKind; ctx: Ctx } | null> {
   const a = await tx<Stored | undefined>('readonly', (s) => s.get(id))
-  return a ? { exchange: a.exchange, ctx: makeCtx(a.apiKey, a.key) } : null
+  return a ? { exchange: a.exchange, kind: a.kind, ctx: makeCtx(a.apiKey, a.key) } : null
 }
 
 export function makeCtx(apiKey: string, key: CryptoKey): Ctx {
@@ -54,9 +55,11 @@ export async function hasKey(exchange: ExchangeId, apiKey: string): Promise<bool
   return all.some((a) => a.exchange === exchange && a.apiKey === apiKey)
 }
 
-export async function addAccount(exchange: ExchangeId, label: string, apiKey: string, key: CryptoKey, expiresAt?: number): Promise<BridgeAccount> {
+/** kind — вид счёта: демо-счёт ходит на адреса демо-торговли биржи и в журнале виден отдельно, с пометкой */
+export async function addAccount(exchange: ExchangeId, label: string, apiKey: string, key: CryptoKey, expiresAt?: number, kind: AccountKind = 'live'): Promise<BridgeAccount> {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')
   const rec: Stored = { id, exchange, label, hint: apiKey.slice(-4), addedAt: Date.now(), apiKey, key }
+  if (kind !== 'live') rec.kind = kind
   if (expiresAt) rec.expiresAt = expiresAt
   await tx('readwrite', (s) => s.put(rec))
   return publicView(rec)

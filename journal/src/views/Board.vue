@@ -216,7 +216,7 @@ function openFiltered(patch: Record<string, unknown>) {
       <AccountChips v-if="prefs.tests" />
       <div v-else-if="state.accounts.length > 1" class="acct-chips" role="group" :aria-label="t('Счета')">
         <button v-for="a in state.accounts" :key="a.id" class="achip" :class="{ on: accountOn(a.id) }" :aria-pressed="accountOn(a.id)" @click="toggleAccount(a.id)">
-          <i class="ex" :class="a.exchange" :title="EXCHANGES.find((x) => x.id === a.exchange)?.name" />{{ a.label }}
+          <i class="ex" :class="a.exchange" :title="EXCHANGES.find((x) => x.id === a.exchange)?.name" />{{ a.label }}<small v-if="a.kind === 'demo'" class="muted" :title="t('Демо-торговля: виртуальные деньги')">{{ t('демо') }}</small>
         </button>
       </div>
 

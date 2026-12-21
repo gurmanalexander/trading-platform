@@ -101,7 +101,7 @@ watch(() => [pane.scale, pane.invert], () => ctrl.value?.applyScale())
 watch(() => pane.indicators, () => ctrl.value?.syncIndicators(), { deep: true })
 watch([theme, () => app.colors], () => ctrl.value?.applyTheme(), { deep: true })
 watch(() => app.drawingsHidden, () => ctrl.value?.draw.redraw())
-watch(() => [app.view.scaleFont, app.view.countdown, app.view.thinBars, app.view.priceLine, app.view.marginTop, app.view.marginBottom, app.risk.deposit, app.risk.pct], () => ctrl.value?.applyView())
+watch(() => [app.view.scaleFont, app.view.countdown, app.view.thinBars, app.view.priceLine, app.view.alertIcons, app.view.marginTop, app.view.marginBottom, app.risk.deposit, app.risk.pct, app.risk.usd], () => ctrl.value?.applyView())
 watch(() => app.view.marginRight, () => ctrl.value?.applyRightMargin())
 
 // ---------- синхронизация с другими панелями ----------
@@ -460,7 +460,7 @@ function openGoTo() {
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--bg);
+  background: var(--chart-bg, var(--bg));
   overflow: hidden;
 }
 .pane.active::after {
@@ -594,8 +594,8 @@ function openGoTo() {
   place-items: center;
   border: 0;
   border-top: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--muted);
+  background: var(--chart-bg, var(--bg));
+  color: var(--chart-muted);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;

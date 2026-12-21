@@ -33,6 +33,7 @@ import { tzOffsetSec } from '../lib/timezone'
 import { dayStats } from '../stores/atr'
 import { clearView, getView, setView, takeForcedView, viewKey, type ChartView } from '../stores/views'
 import { chartColors, withAlpha, type ChartColors } from './theme'
+import { setPriceRange } from './priceRange'
 import { DrawingsLayer, type Surface } from './drawings'
 import { countdownPrimitive } from './countdown'
 import { heikinAshi, heikinBar, lowerBound } from './bars'
@@ -297,6 +298,11 @@ export class ChartController {
     this.setAll()
   }
 
+  /** Видимый диапазон основной шкалы в ценах — с поправкой на логарифмическую шкалу */
+  private setPrice(range: { from: number; to: number }) {
+    setPriceRange(this.chart.priceScale('right', 0), this.pane.scale === 'log', range)
+  }
+
   /** Включает автомасштаб цены; во время перетаскивания мышью — сразу после отпускания кнопки */
   private autoScaleOn() {
     if (this.mouseDown) {
@@ -344,7 +350,7 @@ export class ChartController {
     if (!scale.options().autoScale || !range || !(range.to > range.from)) return
     this.frozenRange = { from: range.from, to: range.to }
     scale.setAutoScale(false)
-    scale.setVisibleRange(this.frozenRange)
+    this.setPrice(this.frozenRange)
   }
   private unfreezePriceScale() {
     const was = this.frozenRange
@@ -465,7 +471,7 @@ export class ChartController {
       if (token !== this.token) return
       const scale = this.chart.priceScale('right', 0)
       scale.setAutoScale(false)
-      scale.setVisibleRange(v.price!)
+      this.setPrice(v.price!)
     })
   }
 
@@ -483,7 +489,7 @@ export class ChartController {
         if (lo >= r.from && hi <= r.to) return
         const pad = (hi - lo) * 0.06
         scale.setAutoScale(false)
-        scale.setVisibleRange({ from: lo < r.from ? lo - pad : r.from, to: hi > r.to ? hi + pad : r.to })
+        this.setPrice({ from: lo < r.from ? lo - pad : r.from, to: hi > r.to ? hi + pad : r.to })
       }),
     )
   }
@@ -532,7 +538,8 @@ export class ChartController {
       to = c + h
     }
     scale.setAutoScale(false)
-    scale.setVisibleRange({ from, to })
+    if (idx === 0) this.setPrice({ from, to })
+    else scale.setVisibleRange({ from, to })
     if (idx === 0) this.scheduleSaveView()
   }
 
@@ -1455,6 +1462,7 @@ export class ChartController {
     this.applyMargins()
     if (this.pane.chartType === 'bars') this.main.applyOptions({ thinBars: app.view.thinBars })
     this.main.applyOptions({ priceLineVisible: app.view.priceLine })
+    this.setAlertLines(this.alertPrices)
     this.draw.redraw()
   }
 
@@ -1495,7 +1503,7 @@ export class ChartController {
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
         // повторяющееся оповещение остаётся после срабатывания
-        title: repeat ? '🔔 ↻ ⇅' : '🔔 ⇅',
+        title: !app.view.alertIcons ? '' : repeat ? '🔔 ↻ ⇅' : '🔔 ⇅',
       }),
     )
   }

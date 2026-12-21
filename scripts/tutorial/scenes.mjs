@@ -638,6 +638,22 @@ async function chapters4to7(d) {
       await d.keys('Control+z', 'Ctrl+Z')
     },
   )
+  // новое после записи: стрелка, «только в этом окне», подпись линии у шкалы — показать при следующей записи
+  await d.say(
+    ru(
+      'Есть и простая стрелка — от одной точки к другой. В меню видимости рисунка можно выбрать «только в этом окне», как «No sync» в TradingView, а подпись горизонтальной линии — поставить справа, у шкалы цены.',
+      'There is also a plain arrow — from one point to another. In the drawing visibility menu you can choose “this window only”, like “No sync” in TradingView, and a horizontal line label can sit on the right, next to the price scale.',
+    ),
+    async () => {
+      await d.click(title(d, 'Стрелка'))
+      const a = await inChart(d, 0, 0.45, 0.6)
+      await d.drag(a, { x: a.x + 120, y: a.y - 70 }, 700)
+      await d.sleep(600)
+      await d.hover('.dbar .vis-btn')
+      await d.sleep(700)
+      await d.keys('Escape', 'Esc')
+    },
+  )
 
   // ---------- 7 ----------
   await d.chapter(7, ru('Линейка и рисунки на индикаторах', 'Ruler and drawing on indicators'))
@@ -790,6 +806,19 @@ async function chapters8to11(d) {
       await d.keys('Control+v', 'Ctrl+V')
       await d.sleep(900)
       await d.click(await inChart(d, 0, 0.3, 0.92))
+    },
+  )
+  // новое после записи: объём по риску у самой позиции
+  await d.say(
+    ru(
+      'Щелчок по строке объёма на панели позиции открывает расчёт по риску, как в TradingView: депозит и риск — в процентах или сразу в долларах. Количество монет считается само.',
+      'Clicking the size line on the position panel opens the risk calculator, like in TradingView: the deposit and the risk — in percent or directly in dollars. The coin quantity is calculated for you.',
+    ),
+    async () => {
+      await d.click(await inChart(d, 0, 0.6, 0.45))
+      await d.sleep(500)
+      await d.hover('[data-test=pos-risk]')
+      await d.sleep(900)
     },
   )
 
@@ -975,8 +1004,8 @@ async function chapters12to15(d) {
   )
   await d.say(
     ru(
-      'Когда цена дойдёт до уровня, терминал покажет сообщение и подаст звук, а непрочитанные считаются на колокольчике. Оповещения работают, пока терминал открыт.',
-      'When the price reaches the level, the terminal shows a message and plays a sound, and unread alerts are counted on the bell. Alerts work while the terminal is open.',
+      'Когда цена дойдёт до уровня, терминал подаст звук и покажет окно справа внизу — оно не исчезнет само, а щелчок по нему откроет монету. Непрочитанные считаются на колокольчике. Оповещения работают, пока терминал открыт.',
+      'When the price reaches the level, the terminal plays a sound and shows a window in the bottom right — it stays until you close it, and clicking it opens the coin. Unread alerts are counted on the bell. Alerts work while the terminal is open.',
     ),
     async () => {
       await d.click(title(d, 'Оповещения (Alt+A)'))

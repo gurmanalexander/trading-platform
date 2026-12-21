@@ -6,16 +6,18 @@ import type { ExchangeId } from '../../../journal/src/core/types'
 import { explainError } from '../../../journal/src/lib/errors'
 import { fmtAgo } from '../../../journal/src/lib/format'
 import { i18n, locale, t } from '../../../journal/src/lib/i18n'
-import { HOSTS, SITES, VERSION } from '../config'
-import { binance } from '../exchanges/binance'
-import { bybit } from '../exchanges/bybit'
+import { SITES, VERSION, clientFor, type BridgeKind } from '../config'
 import { BridgeError } from '../exchanges/http'
 import { KeyRejected } from '../exchanges/types'
 import { ext } from '../platform'
 import { addAccount, hasKey, importSecret, listAccounts, makeCtx, removeAccount, renameAccount } from '../vault'
 
 const accounts = ref<BridgeAccount[]>([])
-const form = reactive({ exchange: 'binance' as ExchangeId, label: '', apiKey: '', secret: '' })
+const form = reactive({ exchange: 'binance' as ExchangeId, kind: 'live' as BridgeKind, label: '', apiKey: '', secret: '' })
+const KINDS: { id: BridgeKind; label: () => string; sub: () => string }[] = [
+  { id: 'live', label: () => t('Основной счёт'), sub: () => t('настоящие деньги') },
+  { id: 'demo', label: () => t('Демо-торговля'), sub: () => t('виртуальные деньги, отдельный счёт') },
+]
 const busy = ref(false)
 const error = ref('')
 const added = ref('')
@@ -91,10 +93,9 @@ async function submit() {
   try {
     if (await hasKey(form.exchange, apiKey)) throw new Error(t('Этот ключ уже добавлен.'))
     const key = await importSecret(secret)
-    const client = form.exchange === 'binance' ? binance(HOSTS.binance) : bybit(HOSTS.bybit)
-    const { expiresAt } = await client.verify(makeCtx(apiKey, key))
+    const { expiresAt } = await clientFor(form.exchange, form.kind).verify(makeCtx(apiKey, key))
     const name = EXCHANGES.find((x) => x.id === form.exchange)!.name
-    const acc = await addAccount(form.exchange, form.label.trim() || name, apiKey, key, expiresAt)
+    const acc = await addAccount(form.exchange, form.label.trim() || (form.kind === 'demo' ? t('{name} · демо', { name }) : name), apiKey, key, expiresAt, form.kind)
     form.apiKey = form.secret = form.label = ''
     showSecret.value = false
     added.value = acc.label
@@ -128,7 +129,21 @@ const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day:
 const daysLeft = (ms: number) => Math.ceil((ms - Date.now()) / 86_400_000)
 
 const steps = computed(() =>
-  form.exchange === 'binance'
+  form.kind === 'demo'
+    ? form.exchange === 'binance'
+      ? [
+          t('Откройте демо-торговлю Binance (demo.binance.com): профиль → Управление API → Создать API.'),
+          t('Ключ основного счёта здесь не подойдёт: у демо-торговли свои ключи и свой адрес.'),
+          t('Хватит прав «только чтение». Права ключа демо-счёта мост не проверяет: деньги там виртуальные, а кода для ордеров в расширении нет.'),
+          t('Скопируйте API Key и Secret Key сюда. Демо-счёт появится в журнале отдельно, с пометкой «демо-торговля».'),
+        ]
+      : [
+          t('Переключите Bybit в режим «Демо-торговля» и создайте ключ там: профиль → API → Создать новый ключ.'),
+          t('Ключ основного счёта здесь не подойдёт: у демо-торговли свои ключи и свой адрес. Демо-счёт хранит историю недолго — мост заберёт её, пока она есть.'),
+          t('Хватит прав «только чтение». Права ключа демо-счёта мост не проверяет: деньги там виртуальные, а кода для ордеров в расширении нет.'),
+          t('Скопируйте API Key и API Secret сюда. Демо-счёт появится в журнале отдельно, с пометкой «демо-торговля».'),
+        ]
+    : form.exchange === 'binance'
     ? [
         t('Откройте на Binance: профиль → Управление API → Создать API, тип «Сгенерированный системой».'),
         t('Оставьте включённым только «Разрешить чтение». Торговлю, фьючерсы, вывод и переводы не включайте.'),
@@ -187,6 +202,7 @@ const steps = computed(() =>
       <ul v-else class="accounts">
         <li v-for="a in accounts" :key="a.id" class="acct">
           <span class="tag" :class="a.exchange">{{ EXCHANGES.find((x) => x.id === a.exchange)?.name }}</span>
+          <span v-if="a.kind === 'demo'" class="tag">{{ t('демо-торговля') }}</span>
           <input class="field name" :value="a.label" :aria-label="t('Название счёта')" maxlength="40" @change="rename(a, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
           <span class="muted hint">••••{{ a.hint }}</span>
           <span v-if="a.expiresAt" class="exp" :class="{ soon: daysLeft(a.expiresAt) <= 14 }" :title="fmtDate(a.expiresAt)">
@@ -212,6 +228,13 @@ const steps = computed(() =>
           <button v-for="x in EXCHANGES" :key="x.id" type="button" class="seg-btn" :class="{ on: form.exchange === x.id }" role="radio" :aria-checked="form.exchange === x.id" @click="form.exchange = x.id">
             <b>{{ x.name }}</b>
             <span class="muted">{{ x.markets }}</span>
+          </button>
+        </div>
+
+        <div class="seg" role="radiogroup" :aria-label="t('Вид счёта')">
+          <button v-for="k in KINDS" :key="k.id" type="button" class="seg-btn" :class="{ on: form.kind === k.id }" role="radio" :aria-checked="form.kind === k.id" @click="form.kind = k.id">
+            <b>{{ k.label() }}</b>
+            <span class="muted">{{ k.sub() }}</span>
           </button>
         </div>
 
