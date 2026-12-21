@@ -5,7 +5,7 @@ import { visibleTfs, type Drawing } from '../stores/drawings'
 import type { DrawingsLayer } from '../chart/drawings'
 import { ALL_TFS } from '../lib/visibility'
 import { TIMEFRAMES } from '../lib/timeframes'
-import { toast } from '../stores/app'
+import { paneCount, toast } from '../stores/app'
 import { t } from '../lib/i18n'
 
 // Видимость рисунка по интервалам — как в TradingView: каждый интервал отмечается отдельно,
@@ -38,11 +38,18 @@ const PRESETS = computed(() => [
 ])
 
 /** Подпись на кнопке: группа, если совпадает, иначе перечень интервалов */
-const summary = computed(() => {
+const summary = computed(() => (props.d.win !== undefined ? t('это окно') + ' · ' : '') + tfSummary.value)
+const tfSummary = computed(() => {
   const preset = PRESETS.value.find((p) => sameAs(p.set))
   if (preset) return preset.label
   return shown.value.length <= 3 ? shown.value.map(labelOf).join(', ') : t('{n} ТФ', { n: shown.value.length })
 })
+
+/** Только в этом окне: если окно одно, предупреждаем — разница появится при нескольких окнах */
+function setLocal() {
+  props.layer.setLocal(true)
+  if (paneCount.value < 2) toast(t('Рисунок останется только в этом окне, когда окон в раскладке станет несколько'))
+}
 
 function apply(set: number[]) {
   if (!set.length) {
@@ -74,6 +81,15 @@ function toggleGroup(tfs: { sec: number }[]) {
       <button class="field vis-btn" :title="t('На каких интервалах показывать')" @click="toggle">{{ summary }} <span class="caret">▾</span></button>
     </template>
     <div class="vm">
+      <div class="menu-title">{{ t('Синхронизация') }}</div>
+      <div class="presets">
+        <button class="chip" data-test="sync-all" :class="{ on: d.win === undefined }" :title="t('Рисунок виден во всех окнах с этой монетой')" @click="layer.setLocal(false)">
+          {{ t('во всех окнах') }}
+        </button>
+        <button class="chip" data-test="sync-local" :class="{ on: d.win !== undefined }" :title="t('Рисунок виден только в этом окне раскладки; выбор запомнится для новых рисунков')" @click="setLocal">
+          {{ t('только в этом окне') }}
+        </button>
+      </div>
       <div class="menu-title">{{ t('Видимость на интервалах') }}</div>
       <div class="presets">
         <button v-for="p in PRESETS" :key="p.label" class="chip" :class="{ on: sameAs(p.set) }" @click="apply(p.set)">{{ p.label }}</button>

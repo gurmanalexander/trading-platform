@@ -1,8 +1,9 @@
 import { reactive, ref } from 'vue'
 import { load, persist } from '../lib/storage'
 
-export type DrawingType = 'trend' | 'ray' | 'hline' | 'hray' | 'vline' | 'cross' | 'rect' | 'fib' | 'long' | 'short' | 'text' | 'measure' | 'brush'
+export type DrawingType = 'trend' | 'ray' | 'arrow' | 'hline' | 'hray' | 'vline' | 'cross' | 'rect' | 'fib' | 'long' | 'short' | 'text' | 'measure' | 'brush'
 export type Dash = 'solid' | 'dashed' | 'dotted'
+export type TextAlign = 'left' | 'center' | 'right'
 /** На каких интервалах рисунок виден: на всех, только внутри дня (< 1Д) или только от дня и старше */
 export type Visibility = 'all' | 'intraday' | 'daily'
 /** Выбор видимости на панели рисунка: интервалы по группам или 'tf' — только тот интервал, на котором смотрят */
@@ -54,6 +55,15 @@ export interface Drawing {
    * показан в отдельной панели.
    */
   ind?: string
+  /**
+   * Только в этом окне раскладки (номер окна), как «No sync» в TradingView: на других окнах с той же
+   * монетой рисунок не показывается. Нет — виден во всех окнах с этой монетой.
+   */
+  win?: number
+  /** где подпись горизонтальной линии и луча: слева (по умолчанию), по центру или справа у шкалы цены */
+  align?: TextAlign
+  /** свои депозит и риск позиции (long/short); чего нет — берётся из настроек «Размер позиции» */
+  risk?: { deposit?: number; pct?: number; usd?: number }
 }
 
 export { defaultVisibility, setVisibleTfs, visibleOn, visibleTfs } from '../lib/visibility'
@@ -74,6 +84,15 @@ const BASE_STYLE: DrawStyle = { color: '#4c8dff', width: 1, dash: 'solid' }
 /** Стиль по умолчанию для каждого инструмента (задаётся кнопкой «по умолчанию» на панели рисунка) */
 export const drawDefaults = reactive<Record<string, DrawStyle>>(load('drawDefaults', {}))
 persist('drawDefaults', drawDefaults, () => drawDefaults)
+
+/** Новые рисунки — только в окне, где их нарисовали (последний выбор на панели рисунка) */
+// и где подпись у новых горизонтальных линий (последний выбор)
+const savedPrefs = load<{ local?: boolean; align?: string }>('drawPrefs', {})
+export const drawPrefs = reactive<{ local: boolean; align: TextAlign }>({
+  local: savedPrefs.local === true,
+  align: savedPrefs.align === 'right' || savedPrefs.align === 'center' ? savedPrefs.align : 'left',
+})
+persist('drawPrefs', drawPrefs, () => drawPrefs)
 
 /** карандашом рисуют поверх свечей — линия по умолчанию потолще, чтобы её было видно */
 const TYPE_STYLE: Partial<Record<DrawingType, Partial<DrawStyle>>> = { brush: { width: 2 } }

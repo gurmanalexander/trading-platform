@@ -31,8 +31,10 @@ const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 // Кому мост отвечает: начала адресов (проверяет фоновая часть) и шаблоны для манифеста
 const sites = [site, ...(dev ? ['http://localhost:', 'http://127.0.0.1:'] : [])]
 const matches = [site + '*', ...(dev ? ['http://localhost/*', 'http://127.0.0.1/*'] : [])]
-// Куда расширению разрешено обращаться с ключом
-const hosts = mock ? [new URL(mock).origin] : ['https://fapi.binance.com', 'https://api.binance.com', 'https://api.bybit.com', 'https://api.bytick.com']
+// Куда расширению разрешено обращаться с ключом: основные счета и демо-торговля (extension/src/config.ts)
+const hosts = mock
+  ? [new URL(mock).origin]
+  : ['https://fapi.binance.com', 'https://api.binance.com', 'https://demo-fapi.binance.com', 'https://api.bybit.com', 'https://api.bytick.com', 'https://api-demo.bybit.com']
 
 const define = { __SITES__: JSON.stringify(sites), __MOCK__: JSON.stringify(mock), __VERSION__: JSON.stringify(version), __TICK_MIN__: String(tick) }
 const common = { configFile: false, root: ext, logLevel: 'warn', define }

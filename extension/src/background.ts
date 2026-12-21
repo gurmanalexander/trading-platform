@@ -1,10 +1,8 @@
 import { accountDocs } from '../../journal/src/core/pack'
 import { PROTOCOL, type BridgeConfig, type BridgeRequest, type BridgeResponse, type Hello } from '../../journal/src/core/protocol'
-import type { ExchangeId } from '../../journal/src/core/types'
-import { HOSTS, TICK_MIN, VERSION, allowedSite } from './config'
+import type { AccountKind, ExchangeId } from '../../journal/src/core/types'
+import { TICK_MIN, VERSION, allowedSite, clientFor } from './config'
 import { idbStore } from './db'
-import { binance } from './exchanges/binance'
-import { bybit } from './exchanges/bybit'
 import { BridgeError } from './exchanges/http'
 import type { ExchangeClient } from './exchanges/types'
 import { createHistory } from './history'
@@ -22,14 +20,18 @@ import { contextOf, listAccounts } from './vault'
  * Странице журнала отвечает только на запросы из протокола и только готовыми данными; проверяет,
  * что запрос пришёл с разрешённого сайта, из основной вкладки (не из встроенного окна).
  */
-const clients: Record<ExchangeId, ExchangeClient> = {
-  binance: binance(HOSTS.binance),
-  bybit: bybit(HOSTS.bybit),
+/** Клиенты бирж по бирже и виду счёта: у демо-торговли свои адреса, а поправка часов — у каждого адреса своя */
+const clients = new Map<string, ExchangeClient>()
+function client(exchange: ExchangeId, kind: AccountKind = 'live'): ExchangeClient {
+  const key = `${exchange}:${kind === 'demo' ? 'demo' : 'live'}`
+  let c = clients.get(key)
+  if (!c) clients.set(key, (c = clientFor(exchange, kind)))
+  return c
 }
 
 const now = () => Date.now()
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
-const history = createHistory({ store: idbStore, client: (x) => clients[x], contextOf, now })
+const history = createHistory({ store: idbStore, client, contextOf, now })
 
 const DEFAULT_CONFIG: BridgeConfig = { sync: null, depthDays: 180, removed: [] }
 const loadConfig = async (): Promise<BridgeConfig> => ({ ...DEFAULT_CONFIG, ...((await idbStore.get<BridgeConfig>('config')) ?? {}) })

@@ -2,8 +2,8 @@ import { learn } from '../stores/tips'
 import type { IChartApi, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, ISeriesPrimitiveAxisView, Logical, SeriesType, Time } from 'lightweight-charts'
 import { computed, shallowRef, watch } from 'vue'
 import type { Bar } from '../types'
-import { app } from '../stores/app'
-import { checkpoint, clipboard, defaultVisibility, selection, setDefaultStyle, setVisibleTfs, styleFor, visibleOn, type Dash, type Drawing, type DrawingType, type DrawStyle, type Pt } from '../stores/drawings'
+import { app, paneCount } from '../stores/app'
+import { checkpoint, clipboard, defaultVisibility, drawPrefs, selection, setDefaultStyle, setVisibleTfs, styleFor, visibleOn, type Dash, type Drawing, type DrawingType, type TextAlign, type DrawStyle, type Pt } from '../stores/drawings'
 import { formatSignal, type Signal } from '../lib/signal'
 import { i18n, locale, t } from '../lib/i18n'
 import { fmtPct, fmtPrice, fmtSpan } from '../lib/format'
@@ -96,7 +96,7 @@ export const isPosition = (t: DrawingType) => t === 'long' || t === 'short'
 /** Инструменты, у которых настраиваются цвет, толщина и вид линии */
 export const hasLineStyle = (t: DrawingType) => !isPosition(t) && t !== 'measure' && t !== 'text'
 export const TEXT_SIZES = [10, 12, 14, 18, 24]
-export const hasText = (t: DrawingType) => t === 'hline' || t === 'hray' || t === 'trend' || t === 'ray' || t === 'rect'
+export const hasText = (t: DrawingType) => t === 'hline' || t === 'hray' || t === 'trend' || t === 'ray' || t === 'arrow' || t === 'rect'
 const uid = () => Math.random().toString(36).slice(2, 10)
 /** карандаш: следующая точка штриха — не ближе этого к прошлой, px */
 const BRUSH_STEP = 2
@@ -294,6 +294,8 @@ export class DrawingsLayer {
   }
 
   private shown(d: Drawing): boolean {
+    // окно рисунка убрали из раскладки — рисунок не теряется, а виден везде
+    if (d.win !== undefined && d.win !== this.host.paneIndex && d.win < paneCount.value) return false
     return visibleOn(d, this.host.tfSec())
   }
 
@@ -651,6 +653,9 @@ export class DrawingsLayer {
     // набор интервалов; тот, где рисуют, в него входит всегда — иначе рисунок пропал бы сразу
     else if (st.tfs?.length) d.tfs = [...new Set([...st.tfs, tf])].sort((a, b) => a - b)
     else if (st.vis && st.vis !== defaultVisibility(type)) d.vis = st.vis
+    if (drawPrefs.local) d.win = this.host.paneIndex
+    if (type === 'arrow') learn('arrow')
+    if ((type === 'hline' || type === 'hray') && drawPrefs.align !== 'left') d.align = drawPrefs.align
     return d
   }
 
@@ -1002,6 +1007,51 @@ export class DrawingsLayer {
     this.redraw()
   }
 
+  /** Подпись горизонтальной линии: from — левый край линии, w — ширина области (правый край — у шкалы цены) */
+  private lineText(d: Drawing, label: (text: string, x: number, y: number, align?: CanvasTextAlign) => void, from: number, w: number, y: number) {
+    const a = d.align ?? 'left'
+    if (a === 'right') label(d.text!, w - 8, y - 3, 'right')
+    else if (a === 'center') label(d.text!, (from + w) / 2, y - 3, 'center')
+    else label(d.text!, from, y - 3)
+  }
+
+  /** Где подпись выбранной линии; выбор запоминается для новых линий */
+  setAlign(align: TextAlign) {
+    const d = this.selected()
+    drawPrefs.align = align
+    if (align !== 'left') learn('line-align')
+    if (!d) return
+    checkpoint()
+    if (align === 'left') delete d.align
+    else d.align = align
+    this.redraw()
+  }
+
+  /** Свои депозит и риск выбранной позиции; null — снова как в настройках */
+  setRisk(patch: { deposit?: number; pct?: number; usd?: number } | null) {
+    const d = this.selected()
+    if (!d || !isPosition(d.type)) return
+    checkpoint()
+    if (patch === null) delete d.risk
+    else d.risk = { ...d.risk, ...patch }
+    this.redraw()
+  }
+
+  /**
+   * Синхронизация выбранного рисунка: local — только в этом окне, иначе во всех окнах с этой монетой.
+   * Выбор запоминается для новых рисунков, как в TradingView
+   */
+  setLocal(local: boolean) {
+    const d = this.selected()
+    drawPrefs.local = local
+    if (local) learn('draw-local')
+    if (!d || (d.win !== undefined) === local) return
+    checkpoint()
+    if (local) d.win = this.host.paneIndex
+    else delete d.win
+    this.redraw()
+  }
+
   /** Курсор над маркером: у позиции стоп и цель двигаются по вертикали, правый край — по горизонтали */
   private handleCursor(d: Drawing, handle: number): string {
     if (isPosition(d.type)) return handle === 0 ? 'move' : handle === 3 ? 'ew-resize' : 'ns-resize'
@@ -1212,6 +1262,8 @@ export class DrawingsLayer {
     if (d.pin) d.pin = { x: d.pin.x + 0.02, y: d.pin.y + 0.04 }
     // рисунок «только своего интервала» вставили на другом — он становится рисунком этого интервала
     if (d.tfs?.length && !d.tfs.includes(this.host.tfSec())) d.tfs = [this.host.tfSec()]
+    // рисунок «только своего окна» вставили в другое — он становится рисунком этого окна
+    if (d.win !== undefined) d.win = this.host.paneIndex
     // копия заметки чеклиста — обычный текст: заметка у инструмента одна
     delete d.note
     checkpoint()
@@ -1288,6 +1340,7 @@ export class DrawingsLayer {
         return !!b && x >= b.x - tol && x <= b.x + b.w + tol && y >= b.y - tol && y <= b.y + b.h + tol
       }
       case 'trend':
+      case 'arrow':
         return distToSegment(x, y, sp[0], sp[1]) <= tol
       case 'brush':
         return sp.some((p, i) => i > 0 && distToSegment(x, y, sp[i - 1], p) <= tol + (d.width ?? 1) / 2)
@@ -1407,6 +1460,30 @@ export class DrawingsLayer {
         line(sp[0], sp[1])
         if (d.text) label(d.text, (sp[0].x + sp[1].x) / 2, (sp[0].y + sp[1].y) / 2 - 4, 'center')
         break
+      case 'arrow': {
+        // стрелка, как в TradingView: линия от первой точки ко второй, наконечник — на второй
+        const [a, b] = sp
+        const len = Math.hypot(b.x - a.x, b.y - a.y)
+        const head = Math.min(len * 0.6, 9 + width * 2.5)
+        line(a, b)
+        if (len > 1) {
+          const ux = (b.x - a.x) / len
+          const uy = (b.y - a.y) / len
+          const back = { x: b.x - ux * head, y: b.y - uy * head }
+          const nx = -uy * head * 0.45
+          const ny = ux * head * 0.45
+          ctx.setLineDash([])
+          ctx.beginPath()
+          ctx.moveTo(b.x, b.y)
+          ctx.lineTo(back.x + nx, back.y + ny)
+          ctx.lineTo(back.x - nx, back.y - ny)
+          ctx.closePath()
+          ctx.fill()
+          ctx.setLineDash(dash)
+        }
+        if (d.text) label(d.text, (a.x + b.x) / 2, (a.y + b.y) / 2 - 4, 'center')
+        break
+      }
       case 'ray':
         line(sp[0], rayEnd(sp[0], sp[1], w, h))
         if (d.text) label(d.text, (sp[0].x + sp[1].x) / 2, (sp[0].y + sp[1].y) / 2 - 4, 'center')
@@ -1414,13 +1491,13 @@ export class DrawingsLayer {
       case 'hline': {
         const y = crisp(sp[0].y)
         line({ x: 0, y }, { x: w, y })
-        if (d.text) label(d.text, 8, y - 3)
+        if (d.text) this.lineText(d, label, 8, w, y)
         break
       }
       case 'hray': {
         const y = crisp(sp[0].y)
         line({ x: sp[0].x, y }, { x: w, y })
-        if (d.text) label(d.text, Math.max(8, sp[0].x + 6), y - 3)
+        if (d.text) this.lineText(d, label, Math.max(8, sp[0].x + 6), w, y)
         break
       }
       case 'vline': {
@@ -1561,7 +1638,7 @@ export class DrawingsLayer {
                       ? t('ждёт входа')
                       : ''
         const result = status ? ` · ${status}` : ''
-        const size = positionSize(d, app.risk.deposit, app.risk.pct)
+        const size = positionSize(d, app.risk)
         const texts = [
           `${t('Цель')} ${fmtPrice(target, prec)} (${pct(target)}) · ${points(target)}${size ? ` · +${fmtUsd(size.risk * riskReward(d))}` : ''}`,
           `${t('Стоп')} ${fmtPrice(stop, prec)} (${pct(stop)}) · ${points(stop)}${size ? ` · −${fmtUsd(size.risk)}` : ''}`,

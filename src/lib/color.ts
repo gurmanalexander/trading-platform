@@ -16,6 +16,11 @@ function parseColor(c: string): [number, number, number] | null {
  * Цвет текста на плашке цвета bg: белый на тёмном и насыщенном, тёмный на светлом —
  * иначе на светлых барах (например, белых) подпись цены пропадает.
  */
+/** Светлый ли цвет (по той же мерке, что textOn); неразобранный считаем тёмным */
+export function isLight(c: string): boolean {
+  return textOn(c) !== '#fff'
+}
+
 export function textOn(bg: string): string {
   const rgb = parseColor(bg)
   if (!rgb) return '#fff'

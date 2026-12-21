@@ -10,6 +10,7 @@ import PhoneRail from './components/PhoneRail.vue'
 import SymbolStrip from './components/SymbolStrip.vue'
 import PullRefresh from './components/PullRefresh.vue'
 import Toasts from './components/Toasts.vue'
+import AlertPopups from './components/AlertPopups.vue'
 import { app, activeIndex, activePane, isPhone, phoneWide, modalOpen, paneCount, theme, cyclePane, openSearch, setZen, showPanel, togglePanel, toast, type Tool } from './stores/app'
 import { addWatch, activeList, localizeDefaultLists } from './stores/watchlist'
 import { localizeDefaultChecklist } from './stores/checklist'
@@ -27,6 +28,7 @@ import { applyScene, applyTradeView } from './chart/scene'
 import { decodeTrade } from './lib/scene'
 import { loadTest } from './lib/testJournal'
 import { embedded } from './lib/embed'
+import { isLight, textOn } from './lib/color'
 // синхронизация устройств запускается сама, если была включена
 import './stores/cloud'
 import { copyAll, snapshotAll } from './chart/snapshot'
@@ -78,7 +80,9 @@ watch(
 )
 
 // Свои цвета перекрывают переменные темы; сброшенный цвет возвращается к стандартному.
-// Цвета свечей сюда не входят: рост и падение в цифрах интерфейса — всегда стандартные зелёный и красный
+// Цвета свечей сюда не входят: рост и падение в цифрах интерфейса — всегда стандартные зелёный и красный.
+// Фон графиков (--chart-bg) берёт свой цвет всегда, а фон интерфейса (--bg: поля ввода, карточки окон) — только
+// если он той же яркости, что и тема: светлый фон в тёмной теме давал белый текст на белых полях
 const CSS_VARS = { bg: '--bg', accent: '--accent' } as const
 watch(
   [theme, () => app.colors],
@@ -87,8 +91,19 @@ watch(
     const style = document.documentElement.style
     for (const [key, name] of Object.entries(CSS_VARS)) {
       const v = custom[key as keyof typeof CSS_VARS]
-      if (v) style.setProperty(name, v)
+      const ui = v && (key !== 'bg' || isLight(v) === (theme.value === 'light'))
+      if (ui) style.setProperty(name, v)
       else style.removeProperty(name)
+    }
+    if (custom.bg) style.setProperty('--chart-bg', custom.bg)
+    else style.removeProperty('--chart-bg')
+    const flipped = custom.bg && isLight(custom.bg) !== (theme.value === 'light')
+    if (flipped) {
+      style.setProperty('--chart-text', textOn(custom.bg!))
+      style.setProperty('--chart-muted', isLight(custom.bg!) ? '#5d6678' : '#9aa3b4')
+    } else {
+      style.removeProperty('--chart-text')
+      style.removeProperty('--chart-muted')
     }
   },
   { immediate: true, deep: true },
@@ -517,6 +532,7 @@ onBeforeUnmount(() => {
       <TipCard v-if="tips.current" />
     </Transition>
     <Toasts />
+    <AlertPopups v-if="!embedded" />
   </div>
 </template>
 

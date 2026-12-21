@@ -165,10 +165,13 @@ export default {
   'Размер позиции': 'Position size',
   'Депозит, $': 'Deposit, $',
   'например, 1000': 'e.g. 1000',
-  'Риск на сделку, % депозита': 'Risk per trade, % of deposit',
-  'столько теряется, если сработает стоп': 'the loss if the stop is hit',
-  'Объём позиции = депозит × риск % ÷ расстояние до стопа. Он появляется в подписи позиции на графике и в её панели.':
-    'Position size = deposit × risk % ÷ distance to stop. It appears in the position label on the chart and in its panel.',
+  'Риск на сделку': 'Risk per trade',
+  'столько теряется, если сработает стоп: % депозита или сумма': 'the loss if the stop is hit: % of deposit or an amount',
+  'Объём позиции = риск ÷ расстояние до стопа. Он появляется в подписи позиции на графике и в её панели; у позиции можно задать свои депозит и риск.':
+    'Position size = risk ÷ distance to stop. It appears in the position label on the chart and in its panel; a position can have its own deposit and risk.',
+  'Значки на линиях оповещений': 'Icons on alert lines',
+  '🔔 ↻ ⇅ рядом с ценой на шкале; цвет линий — в «Своих цветах»': '🔔 ↻ ⇅ next to the price on the scale; line color is in “Custom colors”',
+  'Линии оповещений на графике и их цена на шкале': 'Alert lines on the chart and their price on the scale',
   'Риск на сделку сейчас — {n} $.': 'Current risk per trade: {n} $.',
   // ColorsDialog
   'Цвета · тёмная тема': 'Colors · dark theme',
@@ -178,7 +181,7 @@ export default {
   'Падающие свечи': 'Down candles',
   'Падающие свечи и бары. Цифры, позиции и линейка остаются стандартными красными': 'Down candles and bars. Numbers, positions and the ruler stay the standard red',
   'Фон': 'Background',
-  'Фон графиков и приложения': 'Chart and app background',
+  'Фон графиков; окна и поля ввода берут его, только если он в тон теме': 'Chart background; dialogs and inputs use it only when it matches the theme',
   'Сетка': 'Grid',
   'Линии сетки на графике': 'Chart grid lines',
   'Текст шкал': 'Scale text',

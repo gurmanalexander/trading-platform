@@ -18,16 +18,16 @@ export const MOBILE_TABS: { id: MobileTab; label: string; icon: string }[] = [
   { id: 'checklist', label: 'Чеклист', icon: 'checklist' },
   { id: 'alerts', label: 'Оповещения', icon: 'bell' },
 ]
-export type Tool = 'cursor' | 'trend' | 'ray' | 'hline' | 'hray' | 'vline' | 'cross' | 'rect' | 'fib' | 'long' | 'short' | 'text' | 'measure' | 'brush'
+export type Tool = 'cursor' | 'trend' | 'ray' | 'arrow' | 'hline' | 'hray' | 'vline' | 'cross' | 'rect' | 'fib' | 'long' | 'short' | 'text' | 'measure' | 'brush'
 export type Theme = 'dark' | 'light'
 /** Магнит, как в TradingView: слабый притягивает только вблизи цены свечи, сильный — всегда к ближайшей */
 export type MagnetMode = 'off' | 'weak' | 'strong'
 export type ThemePref = 'system' | Theme
 
 /** Цвета, которые можно задать самому — отдельно для тёмной и светлой темы */
-export type ColorKey = 'up' | 'down' | 'bg' | 'grid' | 'text' | 'accent'
+export type ColorKey = 'up' | 'down' | 'bg' | 'grid' | 'text' | 'accent' | 'alert'
 export type CustomColors = Partial<Record<ColorKey, string>>
-const COLOR_KEYS: ColorKey[] = ['up', 'down', 'bg', 'grid', 'text', 'accent']
+const COLOR_KEYS: ColorKey[] = ['up', 'down', 'bg', 'grid', 'text', 'accent', 'alert']
 
 function sanitizeColors(raw: unknown): CustomColors {
   const out: CustomColors = {}
@@ -243,12 +243,16 @@ export interface ViewSettings {
   marginBottom: number
   /** отступ справа от последней свечи, бары */
   marginRight: number
+  /** значки 🔔 ↻ ⇅ в подписи линии оповещения на шкале; выключено — только цена */
+  alertIcons: boolean
 }
 
 /** Объём позиции: депозит и риск на сделку в процентах от него */
 export interface RiskSettings {
   deposit: number
   pct: number
+  /** риск суммой, $: больше нуля — вместо процента от депозита */
+  usd: number
 }
 
 export const SCALE_FONTS = [11, 12, 13, 14, 16, 18, 20, 24]
@@ -266,9 +270,10 @@ const sanitizeView = (v?: Partial<ViewSettings>): ViewSettings => ({
   marginTop: clampInt(v?.marginTop, 0, 40, 8),
   marginBottom: clampInt(v?.marginBottom, 0, 40, 8),
   marginRight: clampInt(v?.marginRight, 0, 300, 6),
+  alertIcons: v?.alertIcons !== false,
 })
 const positive = (v: unknown, def: number, max: number) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(max, v) : def)
-const sanitizeRisk = (v?: Partial<RiskSettings>): RiskSettings => ({ deposit: positive(v?.deposit, 0, 1e12), pct: positive(v?.pct, 1, 100) })
+const sanitizeRisk = (v?: Partial<RiskSettings>): RiskSettings => ({ deposit: positive(v?.deposit, 0, 1e12), pct: positive(v?.pct, 1, 100), usd: positive(v?.usd, 0, 1e12) })
 
 const saved = load<Saved>('app', {})
 /** Самый первый запуск: настроек ещё нет — показываем онбординг (язык, тема, пояс, биржа) */

@@ -176,11 +176,31 @@ export interface PositionSize {
   risk: number
 }
 
-/** Объём позиции: при срабатывании стопа теряется ровно pct% депозита. null — депозит не задан */
-export function positionSize(d: Drawing, deposit: number, pct: number): PositionSize | null {
+/** Депозит и риск: из настроек, у позиции может быть свой (как в окне позиции TradingView) */
+export interface RiskInput {
+  deposit: number
+  /** риск, % депозита */
+  pct: number
+  /** риск суммой, $; больше нуля — важнее процента */
+  usd?: number
+}
+
+/** Чем считается объём этой позиции: её собственные депозит и риск поверх общих из настроек */
+export function riskOf(d: Drawing, base: RiskInput): RiskInput {
+  const own = d.risk
+  if (!own) return base
+  return { deposit: own.deposit ?? base.deposit, pct: own.pct ?? base.pct, usd: own.usd !== undefined ? own.usd : base.usd }
+}
+
+/**
+ * Объём позиции: при срабатывании стопа теряется ровно риск — pct% депозита или сумма usd.
+ * null — риск не задан (нет ни депозита, ни суммы)
+ */
+export function positionSize(d: Drawing, base: RiskInput): PositionSize | null {
+  const r = riskOf(d, base)
   const dist = Math.abs(d.pts[0].p - d.pts[2].p)
-  if (!(deposit > 0 && pct > 0 && dist > 0)) return null
-  const risk = (deposit * pct) / 100
+  const risk = r.usd && r.usd > 0 ? r.usd : r.deposit > 0 && r.pct > 0 ? (r.deposit * r.pct) / 100 : 0
+  if (!(risk > 0 && dist > 0)) return null
   const qty = risk / dist
   return { qty, notional: qty * d.pts[0].p, risk }
 }

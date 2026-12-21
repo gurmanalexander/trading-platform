@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref } from 'vue'
 import Icon from './Icon.vue'
-import { DRAW_COLORS, type Dash } from '../stores/drawings'
+import { DRAW_COLORS, type Dash, type TextAlign } from '../stores/drawings'
 import VisibilityMenu from './VisibilityMenu.vue'
+import PositionRisk from './PositionRisk.vue'
 import { hasLineStyle, hasText, isPosition, TEXT_SIZES, type DrawingsLayer } from '../chart/drawings'
-import { applyRR, fmtQty, fmtUsd, positionSize, riskReward } from '../chart/position'
+import { applyRR, riskReward } from '../chart/position'
 import { app, isPhone, toast } from '../stores/app'
 import { pasteFromClipboard } from '../chart/setup'
 import Dropdown from './Dropdown.vue'
@@ -37,7 +38,7 @@ const priceFields = computed<{ index: number; label: string }[]>(() => {
   const cur = d.value
   if (!cur) return []
   if (cur.type === 'hline' || cur.type === 'hray' || cur.type === 'cross') return cur.pts.length ? [{ index: 0, label: 'Цена' }] : []
-  if (cur.type === 'trend' || cur.type === 'ray' || cur.type === 'rect' || cur.type === 'fib')
+  if (cur.type === 'trend' || cur.type === 'ray' || cur.type === 'arrow' || cur.type === 'rect' || cur.type === 'fib')
     return cur.pts.length >= 2 ? [{ index: 0, label: 'Цена 1' }, { index: 1, label: 'Цена 2' }] : []
   return []
 })
@@ -142,11 +143,6 @@ const fmt = (v: number) => String(+v.toFixed(props.precision))
 /** R/R позиции: целым или с одним-двумя знаками, без хвостовых нулей */
 const rr = computed(() => (d.value && position.value ? String(+riskReward(d.value).toFixed(2)) : ''))
 const step = () => 1 / 10 ** props.precision
-/** объём по депозиту и риску из настроек; пусто, пока депозит не задан */
-const posSize = computed(() => {
-  const s = d.value && position.value ? positionSize(d.value, app.risk.deposit, app.risk.pct) : null
-  return s ? t('Объём {qty} · {notional} · риск {risk}', { qty: fmtQty(s.qty), notional: fmtUsd(s.notional), risk: fmtUsd(s.risk) }) : ''
-})
 
 /** Поле цены позиции: 0 — вход, 2 — стоп, 1 — цель (номер точки рисунка) */
 function setPrice(index: 0 | 1 | 2, e: Event) {
@@ -198,6 +194,12 @@ function setRR(e: Event) {
 function blur(e: Event) {
   ;(e.target as HTMLInputElement).blur()
 }
+
+const ALIGNS: { id: TextAlign; label: string; path: string }[] = [
+  { id: 'left', label: 'Подпись слева', path: 'M1 6h7' },
+  { id: 'center', label: 'Подпись по центру', path: 'M4.5 6h7' },
+  { id: 'right', label: 'Подпись справа, у шкалы цены', path: 'M8 6h7' },
+]
 
 function editText() {
   const cur = d.value?.text ?? ''
@@ -322,6 +324,22 @@ function duplicate() {
         </button>
         <span class="sep" />
         <button v-if="hasText(d.type)" class="btn sm" :class="{ on: !!d.text }" :title="t('Подпись')" @click="editText"><Icon name="text" :size="15" /></button>
+        <template v-if="d.text && (d.type === 'hline' || d.type === 'hray')">
+          <button
+            v-for="a in ALIGNS"
+            :key="a.id"
+            class="btn sm"
+            :data-test="'align-' + a.id"
+            :class="{ on: (d.align ?? 'left') === a.id }"
+            :title="t(a.label)"
+            @click="layer.setAlign(a.id)"
+          >
+            <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+              <path d="M1 11h14" stroke="currentColor" stroke-width="1.2" opacity="0.6" />
+              <path :d="a.path" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </button>
+        </template>
         <button class="btn sm" :title="t('Сделать стилем по умолчанию для этого инструмента')" @click="makeDefault"><Icon name="pin" :size="15" /></button>
       </template>
       <template v-if="isText">
@@ -338,8 +356,7 @@ function duplicate() {
       </template>
       <template v-if="position">
         <b class="kind" :class="d.type === 'long' ? 'up' : 'down'">{{ d.type === 'long' ? t('Лонг') : t('Шорт') }}</b>
-        <span v-if="posSize" class="muted" :title="t('По депозиту и риску на сделку из настроек «Вид: шрифты, поля, размер позиции»')">{{ posSize }}</span>
-        <button v-else class="btn sm muted" :title="t('Задать депозит и риск на сделку — появится объём позиции')" @click="app.viewOpen = true">{{ t('объём?') }}</button>
+        <PositionRisk :layer="layer" :d="d" />
         <span class="grow" />
       </template>
       <VisibilityMenu :layer="layer" :d="d" />

@@ -71,6 +71,7 @@ const browser = ref<'chromium' | 'firefox' | 'safari'>(/Firefox\//.test(ua) ? 'f
           <b>{{ t('Расширение подключено') }}</b>
           <div class="muted">tvx bridge v{{ state.bridgeVersion }} · {{ t('ключи хранятся в нём и на сайт не попадают') }}</div>
           <div class="muted">{{ t('Пока браузер открыт, мост сам догружает новые сделки каждые несколько минут — эту вкладку можно закрыть.') }}</div>
+          <div class="muted">{{ t('Можно добавить и демо-счёт Binance или Bybit: при добавлении ключа выберите «Демо-торговля». Его сделки идут отдельным счётом.') }}</div>
         </div>
         <button class="btn primary" @click="openOptions">{{ t('Ключи и счета') }}</button>
       </div>

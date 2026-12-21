@@ -1,5 +1,5 @@
 import { historyDaysOf, type PullChunk, type PullCursor } from '../../../journal/src/core/protocol'
-import type { Fill, Funding, OpenPosition, Snapshot } from '../../../journal/src/core/types'
+import type { AccountKind, Fill, Funding, OpenPosition, Snapshot } from '../../../journal/src/core/types'
 import { BridgeError, WEEK, httpGet, num, query, readJson, type Ctx } from './http'
 import { KeyRejected, type ExchangeClient } from './types'
 
@@ -16,6 +16,11 @@ export interface BinanceHosts {
   spot: string
 }
 export const BINANCE_HOSTS: BinanceHosts = { futures: 'https://fapi.binance.com', spot: 'https://api.binance.com' }
+/**
+ * Демо-торговля (demo.binance.com): свой адрес фьючерсов и свои ключи. Спотового адреса для неё нет —
+ * права ключа демо-счёта проверить нечем, да и деньги на нём виртуальные.
+ */
+export const BINANCE_DEMO_HOST = 'https://demo-fapi.binance.com'
 
 /** Глубина истории, которую отдаёт биржа: 3 месяца; берём с запасом */
 export const BINANCE_DEPTH = historyDaysOf('binance') * 86_400_000
@@ -54,9 +59,14 @@ interface Cursor {
   total: number
 }
 
-/** page — размер страницы запросов; меняется только в тестах, чтобы проверить постраничную загрузку */
-export function binance(hosts: BinanceHosts = BINANCE_HOSTS, opts: { page?: number } = {}): ExchangeClient {
+/**
+ * page — размер страницы запросов; меняется только в тестах, чтобы проверить постраничную загрузку.
+ * kind — вид счёта: у демо-счёта (hosts.futures — BINANCE_DEMO_HOST) права ключа не проверяются,
+ * как и на сервере сбора (server/alerts/journal_binance.go).
+ */
+export function binance(hosts: BinanceHosts = BINANCE_HOSTS, opts: { page?: number; kind?: AccountKind } = {}): ExchangeClient {
   const PAGE = opts.page ?? PAGE_MAX
+  const demo = opts.kind === 'demo'
   /** разница между часами биржи и устройства, мс */
   let offset = 0
   let synced = false
@@ -201,10 +211,13 @@ export function binance(hosts: BinanceHosts = BINANCE_HOSTS, opts: { page?: numb
     maxDepth: BINANCE_DEPTH,
 
     async verify(ctx) {
-      const r = await signedGet(ctx, 'spot', '/sapi/v1/account/apiRestrictions')
-      const risky = RISKY.filter((k) => r?.[k] === true)
-      if (risky.length) throw new KeyRejected(risky)
-      // ключ только для чтения — убеждаемся, что фьючерсный счёт им читается
+      // у демо-торговли спотового адреса нет — права ключа не проверить; деньги там виртуальные
+      if (!demo) {
+        const r = await signedGet(ctx, 'spot', '/sapi/v1/account/apiRestrictions')
+        const risky = RISKY.filter((k) => r?.[k] === true)
+        if (risky.length) throw new KeyRejected(risky)
+      }
+      // убеждаемся, что фьючерсный счёт этим ключом читается
       await signedGet(ctx, 'futures', '/fapi/v3/account')
       return {}
     },

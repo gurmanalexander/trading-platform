@@ -14,6 +14,7 @@ const TOOLS: { id: Tool; label: string; sep?: boolean }[] = [
   { id: 'cursor', label: 'Курсор (Esc)' },
   { id: 'trend', label: 'Линия тренда (Alt+T)' },
   { id: 'ray', label: 'Луч' },
+  { id: 'arrow', label: 'Стрелка' },
   { id: 'hline', label: 'Горизонтальная линия (Alt+H)' },
   { id: 'hray', label: 'Горизонтальный луч (Alt+J)' },
   { id: 'vline', label: 'Вертикальная линия (Alt+V)' },

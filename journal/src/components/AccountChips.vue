@@ -26,7 +26,7 @@ const on = (id: string) => !prefs.accounts.length || prefs.accounts.includes(id)
   </div>
   <div v-else-if="state.accounts.length > 1 && !prefs.tests" class="acct-chips" role="group" :aria-label="t('Счета')">
     <button v-for="a in state.accounts" :key="a.id" class="achip" :class="{ on: on(a.id) }" :aria-pressed="on(a.id)" @click="toggle(a.id)">
-      <i class="ex" :class="a.exchange" :title="EXCHANGES.find((x) => x.id === a.exchange)?.name" />{{ a.label }}
+      <i class="ex" :class="a.exchange" :title="EXCHANGES.find((x) => x.id === a.exchange)?.name" />{{ a.label }}<small v-if="a.kind === 'demo'" class="muted" :title="t('Демо-торговля: виртуальные деньги')">{{ t('демо') }}</small>
     </button>
   </div>
 </template>

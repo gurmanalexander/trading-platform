@@ -210,6 +210,21 @@ describe('фоновая загрузка истории в расширении
     expect([...store.kv.keys()].filter((k) => k.endsWith(':acc'))).toEqual([])
     expect(await history.data('acc')).toMatchObject({ trades: [], rev: 0, earliest: 0 })
   })
+
+  it('демо-счёт грузится клиентом демо-торговли: мост спрашивает клиента по бирже и виду счёта', async () => {
+    const { ctx, store, api, now } = await setup()
+    const asked: string[] = []
+    const history = createHistory({
+      store,
+      client: (x, kind) => (asked.push(`${x}:${kind ?? 'live'}`), api),
+      contextOf: async (id) => ({ exchange: 'bybit', kind: id === 'dem' ? 'demo' : undefined, ctx }),
+      now,
+    })
+    await history.pull('dem', 30)
+    await history.pull('acc', 30)
+    expect(asked).toEqual(['bybit:demo', 'bybit:live'])
+    expect((await history.data('dem')).trades.length).toBeGreaterThan(0)
+  })
 })
 
 const trade = (id: string, open: number, extra: Partial<Trade> = {}): Trade => ({
@@ -251,6 +266,11 @@ describe('документы синхронизации', () => {
     // порядок внутри недели не зависит от порядка на входе — документ у журнала и у моста одинаковый
     expect((docs.get(`t:acc:${weekOf(3 * DAY)}`) as unknown[][]).map((x) => x[0])).toEqual(['1', '2'])
     expect(JSON.stringify([...accountDocs(account, [a, b, c])])).toBe(JSON.stringify([...accountDocs(account, [c, a, b])]))
+  })
+
+  it('вид счёта передаётся, только если счёт не основной', () => {
+    expect(accountDocs({ ...account, kind: 'demo' }, []).get('a:acc')).toEqual({ id: 'acc', exchange: 'bybit', label: 'Bybit', hint: 'read', addedAt: 1, kind: 'demo' })
+    expect(accountDocs({ ...account, kind: 'live' }, []).get('a:acc')).toEqual({ id: 'acc', exchange: 'bybit', label: 'Bybit', hint: 'read', addedAt: 1 })
   })
 
   it('отправляются только изменившиеся документы', () => {

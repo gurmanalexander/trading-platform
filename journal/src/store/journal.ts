@@ -23,8 +23,6 @@ export interface AccountView extends Account {
   demo?: boolean
   /** историю этого счёта собирает сервер (store/collector.ts) — расширение для него не нужно */
   server?: boolean
-  /** вид счёта на сервере: основной, демо или ведущий в копитрейдинге */
-  kind?: 'live' | 'demo' | 'copy'
   /** биржа не дала проверить, что ключ только для чтения */
   unchecked?: boolean
   /** глубина истории серверного счёта, дней (у счетов моста она в prefs.depths) */
@@ -343,6 +341,7 @@ export function importAccount(id: string, v: unknown) {
   if (typeof a !== 'object' || (a.exchange !== 'binance' && a.exchange !== 'bybit') || state.removed.includes(id)) return
   const have = state.accounts.find((x) => x.id === id)
   const clean: Account = { id, exchange: a.exchange, label: String(a.label ?? '').slice(0, 40), hint: String(a.hint ?? '').slice(0, 8), addedAt: Number(a.addedAt) || 0 }
+  if (a.kind === 'demo' || a.kind === 'copy') clean.kind = a.kind
   // название счёта, чей ключ хранится здесь (или на сервере), задаётся там — присланное его не меняет
   if (have) {
     if (!have.local && !have.server) Object.assign(have, clean)

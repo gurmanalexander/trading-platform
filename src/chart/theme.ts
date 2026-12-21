@@ -1,4 +1,5 @@
 import { app, type ColorKey, type Theme } from '../stores/app'
+import { isLight } from '../lib/color'
 
 export interface ChartColors {
   bg: string
@@ -61,7 +62,12 @@ export const defaultColor = (theme: Theme, key: ColorKey): string => BASE[theme]
 /** Цвета графика: стандартные для темы плюс то, что пользователь задал сам */
 export function chartColors(theme: Theme): ChartColors {
   const custom = app.colors[theme]
-  const out = { ...BASE[theme], ...custom }
+  // свой фон другой яркости, чем тема (белый в тёмной): сетка, текст шкал и рамки берутся из другой темы,
+  // иначе на белом фоне остаётся тёмная сетка тёмной темы
+  const other: Theme = theme === 'dark' ? 'light' : 'dark'
+  const flipped = !!custom.bg && isLight(custom.bg) === (other === 'light')
+  const base = flipped ? { ...BASE[theme], text: BASE[other].text, muted: BASE[other].muted, grid: BASE[other].grid, border: BASE[other].border, cross: BASE[other].cross } : BASE[theme]
+  const out = { ...base, ...custom }
   // акцентный цвет — он же цвет линейного графика
   if (custom.accent) out.line = custom.accent
   return out

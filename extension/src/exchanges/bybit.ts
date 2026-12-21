@@ -1,5 +1,5 @@
 import { historyDaysOf, type PullCursor } from '../../../journal/src/core/protocol'
-import type { Fill, Funding, OpenPosition, Snapshot } from '../../../journal/src/core/types'
+import type { AccountKind, Fill, Funding, OpenPosition, Snapshot } from '../../../journal/src/core/types'
 import { BridgeError, WEEK, httpGet, num, query, readJson, type Ctx } from './http'
 import { KeyRejected, type ExchangeClient } from './types'
 
@@ -10,6 +10,8 @@ import { KeyRejected, type ExchangeClient } from './types'
  * до двух лет. Фандинг приходит в том же списке (execType=Funding).
  */
 export const BYBIT_HOSTS = ['https://api.bybit.com', 'https://api.bytick.com']
+/** Демо-торговля Bybit: свой адрес и свои ключи (создаются в режиме «Демо-торговля») */
+export const BYBIT_DEMO_HOSTS = ['https://api-demo.bybit.com']
 
 export const BYBIT_DEPTH = historyDaysOf('bybit') * 86_400_000
 const RECV_WINDOW = 10_000
@@ -30,9 +32,14 @@ interface Cursor {
   page: string
 }
 
-/** page — размер страницы запросов; меняется только в тестах, чтобы проверить постраничную загрузку */
-export function bybit(hosts: string[] = BYBIT_HOSTS, opts: { page?: number } = {}): ExchangeClient {
+/**
+ * page — размер страницы запросов; меняется только в тестах, чтобы проверить постраничную загрузку.
+ * kind — вид счёта: у демо-счёта (hosts — BYBIT_DEMO_HOSTS) права ключа не проверяются, как и на
+ * сервере сбора (server/alerts/journal_bybit.go).
+ */
+export function bybit(hosts: string[] = BYBIT_HOSTS, opts: { page?: number; kind?: AccountKind } = {}): ExchangeClient {
   const PAGE = opts.page ?? PAGE_MAX
+  const demo = opts.kind === 'demo'
   let offset = 0
   let synced = false
   /** какой из адресов ответил в прошлый раз */
@@ -98,11 +105,20 @@ export function bybit(hosts: string[] = BYBIT_HOSTS, opts: { page?: number } = {
     maxDepth: BYBIT_DEPTH,
 
     async verify(ctx) {
-      const r = await signedGet(ctx, '/v5/user/query-api')
-      if (r.readOnly !== 1) {
+      let r: any = {}
+      try {
+        r = await signedGet(ctx, '/v5/user/query-api')
+      } catch (e) {
+        // у демо-счёта сведений о ключе может не быть — достаточно того, что счёт им читается
+        if (!demo || !(e instanceof BridgeError) || ['auth', 'geo', 'network', 'rate'].includes(e.code)) throw e
+      }
+      // деньги демо-счёта виртуальные — права его ключа не проверяем
+      if (!demo && r.readOnly !== 1) {
         const perms = r.permissions && typeof r.permissions === 'object' ? Object.values(r.permissions).flat().filter((x): x is string => typeof x === 'string') : []
         throw new KeyRejected(perms.length ? perms : ['ReadWrite'])
       }
+      // счёт читается?
+      await signedGet(ctx, '/v5/position/list', { category: 'linear', settleCoin: 'USDT', limit: 1 })
       const exp = typeof r.expiredAt === 'string' ? Date.parse(r.expiredAt) : NaN
       // ключи с привязкой к IP бессрочные: биржа отдаёт для них дату из прошлого или пустую
       return isFinite(exp) && exp > ctx.now() ? { expiresAt: exp } : {}
