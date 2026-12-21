@@ -42,3 +42,21 @@ export function setPriceRange(scale: IPriceScaleApi, log: boolean, range: { from
     if (got && Math.abs(got.from - from) < span * 0.02 && Math.abs(got.to - to) < span * 0.02) return
   }
 }
+
+/**
+ * Разумен ли диапазон для этих свечей: числа конечные и он хотя бы рядом с ценами (в пределах ×20).
+ * Нет свечей — судить не по чему, принимаем.
+ */
+export function sanePriceRange(range: { from: number; to: number }, bars: readonly { low: number; high: number }[]): boolean {
+  if (!isFinite(range.from) || !isFinite(range.to) || !(range.to > range.from)) return false
+  if (!bars.length) return true
+  let lo = Infinity
+  let hi = -Infinity
+  for (const b of bars) {
+    if (b.low < lo) lo = b.low
+    if (b.high > hi) hi = b.high
+  }
+  if (!(hi > 0)) return true
+  const span = Math.max(hi - lo, hi * 0.01)
+  return range.to > lo - span * 20 && range.from < hi + span * 20 && range.to - range.from < span * 200
+}

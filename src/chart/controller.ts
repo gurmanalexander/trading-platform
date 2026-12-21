@@ -33,7 +33,7 @@ import { tzOffsetSec } from '../lib/timezone'
 import { dayStats } from '../stores/atr'
 import { clearView, getView, setView, takeForcedView, viewKey, type ChartView } from '../stores/views'
 import { chartColors, withAlpha, type ChartColors } from './theme'
-import { setPriceRange } from './priceRange'
+import { sanePriceRange, setPriceRange } from './priceRange'
 import { DrawingsLayer, type Surface } from './drawings'
 import { countdownPrimitive } from './countdown'
 import { heikinAshi, heikinBar, lowerBound } from './bars'
@@ -299,8 +299,16 @@ export class ChartController {
   }
 
   /** Видимый диапазон основной шкалы в ценах — с поправкой на логарифмическую шкалу */
-  private setPrice(range: { from: number; to: number }) {
+  private setPrice(range: { from: number; to: number }): boolean {
+    // диапазон далеко от свечей — испорченный (до исправления лог-шкалы в запомненный вид попадали цены
+    // вида 9·10^85): не ставим его, остаётся автомасштаб
+    // в процентной шкале диапазон — в процентах, с ценами свечей его не сравнить
+    if (this.pane.scale !== 'percent' && !sanePriceRange(range, this.bars)) {
+      this.chart.priceScale('right', 0).setAutoScale(true)
+      return false
+    }
     setPriceRange(this.chart.priceScale('right', 0), this.pane.scale === 'log', range)
+    return true
   }
 
   /** Включает автомасштаб цены; во время перетаскивания мышью — сразу после отпускания кнопки */
@@ -471,7 +479,8 @@ export class ChartController {
       if (token !== this.token) return
       const scale = this.chart.priceScale('right', 0)
       scale.setAutoScale(false)
-      this.setPrice(v.price!)
+      // испорченный запомненный вид забываем, чтобы он не возвращался
+      if (!this.setPrice(v.price!)) clearView(viewKey(symbolKey(this.pane.symbol), this.tf.id))
     })
   }
 
@@ -1427,7 +1436,11 @@ export class ChartController {
   resetView() {
     clearTimeout(this.saveViewTimer)
     clearView(viewKey(symbolKey(this.pane.symbol), this.tf.id))
-    this.autoScaleOn()
+    // кнопка «авто» сбрасывает шкалу всегда: даже если отпускание кнопки мыши где-то потерялось
+    this.mouseDown = false
+    this.autoAfterRelease = false
+    this.frozenRange = null
+    this.chart.priceScale('right', 0).setAutoScale(true)
     this.chart.timeScale().applyOptions({ barSpacing: 8 })
     this.chart.timeScale().scrollToPosition(app.view.marginRight, false)
   }
