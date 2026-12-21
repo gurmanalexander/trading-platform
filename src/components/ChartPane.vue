@@ -121,7 +121,11 @@ watch(
   () => app.tool,
   (tool) => {
     if (tool === 'cursor') ctrl.value?.draw.cancelDraft()
-    else ctrl.value?.draw.layoutOverlay()
+    else {
+      ctrl.value?.draw.layoutOverlay()
+      // на сенсорном экране прицел появляется в активном окне сразу
+      if (isActive.value) ctrl.value?.draw.startAim()
+    }
   },
 )
 // рисунки могли изменить извне (очистка, удаление) — перерисовываем

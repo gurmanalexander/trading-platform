@@ -193,7 +193,7 @@ try {
     await page.clock.runFor(9000)
     await card(page).waitFor({ timeout: 5000 })
     const t = await titleOf(page)
-    check(t === 'Сначала коснитесь, потом тяните', 'на телефоне первыми идут приёмы для сенсорного экрана', t)
+    check(t === 'Рисуйте прицелом', 'на телефоне первыми идут приёмы для сенсорного экрана', t)
     const box = await card(page).boundingBox()
     check(box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 780 - 50, 'карточка помещается над нижней навигацией', JSON.stringify(box))
     await shot(page, 'phone-ru')
